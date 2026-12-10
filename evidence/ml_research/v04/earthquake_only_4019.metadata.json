@@ -1,0 +1,34 @@
+{
+  "schema": "hazardscope-v0.4-earthquake-only-source",
+  "created_utc": "2026-11-12T19:09:30.955767+00:00",
+  "scientific_population": "Events classified by current USGS catalog as earthquake; original snapshot's magnitude, depth and time retained",
+  "reference_region": "california_bbox",
+  "reference_region_kind": "geographic bounding box; not exact state borders",
+  "source": "USGS FDSN Earthquake Catalog API",
+  "source_documentation": "https://earthquake.usgs.gov/fdsnws/event/1/",
+  "query": {
+    "starttime": "2018-01-01",
+    "endtime": "2025-01-01",
+    "minmagnitude": 3.0,
+    "minlatitude": 32.0,
+    "maxlatitude": 42.2,
+    "minlongitude": -125.0,
+    "maxlongitude": -114.0
+  },
+  "source_retrieved_utc": "2026-11-12T05:49:17.430410+00:00",
+  "original_source_csv_sha256": "5778f1e42163c0ba6941dc7629f244ac50552d65e4ef84fa658687ffec7adadc",
+  "original_v03_audit_csv_sha256": "0189751ce3f0db0eb1540dfeab9c9ae86a934862057ff914d84c9b0b66d15d92",
+  "original_v03_audited_utc": "2026-11-12T18:53:32.968923+00:00",
+  "removed_ids_and_current_types": {
+    "nn00670366": "explosion",
+    "us7000gdri": "mining explosion"
+  },
+  "csv_sha256": "d71210cfa4efda3f9e91cab7d75a1e3091113fb245d7b9c738d9eeb391e31797",
+  "earthquake_only_record_count": 4019,
+  "train_count": 3266,
+  "holdout_count": 753,
+  "measurement_policy": "Use frozen original magnitude/depth/time; separately preserve CURRENT metadata (may differ from historical snapshot)",
+  "depth_preprocessing": "Uses shared v0.1 transform: log1p(max(depth_km,0)); negative source depths retained",
+  "depth_uncertainty_note": "Missing current depth_error_km is unknown, not zero uncertainty",
+  "limitation": "No ground-truth anomalies, predictive skill, risk forecast, or scientific proof from exclusion alone"
+}

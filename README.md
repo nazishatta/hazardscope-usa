@@ -1,100 +1,75 @@
-<div align="center">
+# HazardScope USA
 
-# ◈ HazardScope USA
+**Natural-hazard research observatory | George Washington University | Nazish Atta**
 
-### An interactive natural-hazard intelligence observatory
+[Source repository](https://github.com/nazishatta/hazardscope-usa) · [Run locally](#run-locally) · [Scientific findings](#seismic-ml-intelligence) · [Sources](#official-data-sources--freshness)
 
-**From earthquake epicenters to atmospheric motion—explore what official data shows, how geography changes the analysis, and where interpretation must stop.**
+## What it does
 
-[![Source code](https://img.shields.io/badge/EXPLORE-SOURCE%20CODE-101828?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nazishatta/hazardscope-usa)
-[![Launch dashboard](https://img.shields.io/badge/LAUNCH-LIVE%20HAZARDSCOPE%20USA-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://hazardscope-usa.streamlit.app/)
-[![Quick start](https://img.shields.io/badge/GET%20STARTED-RUN%20LOCALLY-16bea5?style=for-the-badge&logo=python&logoColor=white)](#run-locally)
+**Research question:** How can recorded U.S. hazards, active warnings, geographic context, and model-derived atmospheric conditions be explored together—without mistaking event counts, data-density patterns, or visual animations for physical risk?
 
-[![Python](https://img.shields.io/badge/Python-3.13%20tested%20locally-3776AB?logo=python&logoColor=white)](#run-locally)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Multi--tab-FF4B4B?logo=streamlit&logoColor=white)](https://hazardscope-usa.streamlit.app/)
-[![Plotly](https://img.shields.io/badge/Plotly-Interactive-3F4F75?logo=plotly&logoColor=white)](#coordinated-views--dbscan)
-[![Geoanalysis](https://img.shields.io/badge/Geoanalysis-Census%20%2B%20ACS-187B9B)](#the-geographic-analysis)
-[![Clustering](https://img.shields.io/badge/Clustering-DBSCAN-7259BC)](#coordinated-views--dbscan)
-[![Data](https://img.shields.io/badge/Data-Official%20sources-168776)](#official-data-sources--freshness)
+HazardScope supports students and exploratory hazard researchers with seven interactive workspaces. The seismic ML workspace extends the geographic analysis with a fixed historical California-area reference, comparative novelty scoring and model interpretation. This is an educational research application, not an emergency warning system.
 
-<sub>Click a badge to open its related feature or documentation. Gallery previews launch the live application.</sub>
+| Workspace | Analytical purpose |
+|---|---|
+| 01 · Disaster history | Historical hurricanes, tsunami origins, wildfire perimeters, river discharge and FEMA declarations |
+| 02 · Wind streamlines | Sampled 10-meter model wind vectors, adjustable particle playback, speed and pressure fields |
+| 03 · Earthquakes | USGS epicenters, chronological density, Census/ACS joins, linked charts and DBSCAN |
+| 04 · Active alerts & tsunami | NWS warning geometry, severity, urgency and expiration |
+| 05 · Cross-source research | Separate source counts and animated point-weather forecasts |
+| 06 · Seismic ML Intelligence | Historical chronology, WebGL maps, 3D hypocenters, linked Altair views, comparative inference, neural activations, threshold sensitivity and evidence |
+| 07 · Methods & sources | Source provenance, freshness and limitations |
 
-[**🚀 Open live dashboard**](https://hazardscope-usa.streamlit.app/) · [**Explore the workspaces**](#explore-the-six-workspaces) · [**Geographic methodology**](#the-geographic-analysis) · [**Interactive bonuses**](#coordinated-views--dbscan) · [**Data provenance**](#official-data-sources--freshness) · [**Deploy**](#deployment)
+## Where it runs
 
-</div>
+The final version is designed for local execution with one Streamlit client and one FastAPI server. The [earlier public dashboard](https://hazardscope-usa.streamlit.app/) is not evidence of deployment of this final client–server version. Final cloud deployment is not verified.
 
----
+```mermaid
+flowchart TD
+  U[Browser] --> C[Streamlit client :8505]
+  C --> S[Unified FastAPI :8000]
+  C --> D[Official source APIs and historical diagnostics]
+  S --> M[Locally generated IF v0.1, IF v0.4 and autoencoder]
+  F[Frozen USGS catalogs] --> T[Offline model training and diagnostics]
+  T --> M
+  T --> D
+```
 
-## The research question
+## Seismic ML Intelligence
 
-> **How can recorded U.S. hazards, active warnings, geographic context, and model-derived atmospheric conditions be explored together—without mistaking event counts, data-density patterns, or visual animations for physical risk?**
+The frozen USGS catalog covers 2018–2024, magnitude ≥3, in an approximate California-area bounding box (32–42.2° N, 125–114° W), not the exact state boundary. The original catalog contains 4,021 records; a later USGS classification audit identified two non-earthquake records. The earthquake-only catalog contains 4,019 records: 3,266 development observations (2018–2022) and 753 later holdout observations (2023–2024). Original measurements were retained rather than silently replaced with revised catalog measurements.
 
-HazardScope USA is a **six-workspace Streamlit application** built around a reproducible geographic study of **USGS earthquake points**. It joins recorded epicenters to **2024 Census state boundaries**, merges **2024 ACS population** using state FIPS codes, and visualizes **earthquake events per million residents**. It also explores selected official hazard histories, active NWS warnings, and Open-Meteo weather-model outputs.
+Both features are magnitude and `log1p(max(depth_km, 0))`, standardized using the relevant fitting partition. Isolation Forest uses 200 trees and seed 42. The PyTorch autoencoder has architecture 2→8→1→8→2, Tanh hidden activations and a linear one-dimensional bottleneck and output. It fits on 2018–2021 (2,983 records), uses 2022 (283 records) for internal validation and early stopping, and retains seed 42 as the predefined primary run. PCA with one component provides a historical linear reconstruction baseline. The two reconstruction models use the same fitting partition; Isolation Forest fits on 2018–2022. The primary novelty thresholds are empirical 95th percentiles of development scores; the holdout is not used to calibrate them.
 
-The animations are exploratory views of **retrieved records or sampled model fields**. They are **not** emergency forecasts, continuously tracked physical objects, or calibrated hazard-risk maps.
+| Model | Later holdout flags | Flag rate |
+|---|---:|---:|
+| Isolation Forest v0.4 | 85/753 | 11.29% |
+| PCA | 58/753 | 7.70% |
+| Autoencoder, seed 42 | 64/753 | 8.50% |
 
-### Project at a glance
+Of 753 holdout records, 632 were flagged by none, 42 by exactly one, 72 by exactly two and 7 by all three. Across five autoencoder seeds, holdout flag rates ranged from 5.84% to 9.96%. These are descriptive novelty rates and model disagreements, not accuracy, sensitivity, specificity or calibrated risk. Different fitting periods limit direct comparison. The original Isolation Forest v0.1 is retained as a legacy reference (4,021 records, 82/753 holdout flags).
 
-| Dimension | Implementation |
-|:--|:--|
-| **Primary assignment dataset** | USGS earthquake epicenters, fetched for the selected region, dates, magnitude and depth |
-| **Geographic regions** | U.S. Census 2024 state/state-equivalent polygons |
-| **External denominator** | ACS 2024 one-year total population (`B01003_001E`) |
-| **Regional identifier** | Text-preserved state `GEOID` / FIPS, including leading zeroes |
-| **Layered thematic map** | Population-normalized state choropleth + individual earthquake epicenters |
-| **Spatial operation** | True point-in-polygon `covers(point)` join; unmatched observations counted |
-| **Classification / projection** | Quantiles (up to five observed classes; duplicate breaks collapsed) / Albers USA |
-| **Coordinated interaction** | Selecting a UTC-day bar filters the magnitude–depth scatterplot |
-| **Spatial clustering** | DBSCAN with haversine neighborhoods, visible noise, two-`eps` sensitivity comparison |
-| **Interface** | Six tabs, shared state/region sidebar, optional refresh and downloadable data |
-| **Sources** | USGS, U.S. Census Bureau, NOAA/NCEI/NHC, NWS, FEMA, Open-Meteo |
+The live API returns scores, empirical percentiles, classifications, reconstruction errors and actual intermediate neural activations. Response surfaces evaluate hypothetical input combinations; they are not geographic hazard forecasts. PCA is historical only. Training uses PyTorch; live autoencoder inference uses exported numerical parameters and NumPy. Cross-environment inference was checked against all 4,019 saved scores (maximum absolute difference approximately 4.04e-6; no flag mismatches in that check).
 
-**Data are fetched on demand.** Totals vary with time, region and thresholds. No example event counts are hard-coded as project-wide findings.
+Historical datasets and provenance are included under `data/`; classification audit and Isolation Forest comparison evidence are under `evidence/ml_research/`. Generated model files and diagnostics are rebuilt locally.
 
----
+## Interface gallery
 
-## A tour of the observatory
-
-The images below are **cropped screenshots of actual local HazardScope sessions**. They illustrate the interface; they are not a replacement for the interactive dashboard or evidence that the public deployment is live.
+The following are earlier local-session screenshots, not evidence of the final version's runtime or public deployment.
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="https://hazardscope-usa.streamlit.app/" title="Open the live interactive dashboard"><img src="docs/assets/earthquake-density.jpg" alt="Local HazardScope earthquake-density animation showing recorded event concentrations" width="100%"></a><br><strong>Seismic density</strong><br><sub>Recorded epicenters build into geographic concentration patterns.</sub></td>
-<td width="50%" valign="top"><a href="https://hazardscope-usa.streamlit.app/" title="Open the live interactive dashboard"><img src="docs/assets/dbscan.jpg" alt="Local HazardScope DBSCAN clustering map with grouped earthquake epicenters and gray noise points" width="100%"></a><br><strong>DBSCAN clustering</strong><br><sub>Compare geographic neighborhoods while retaining unclustered noise points.</sub></td>
+<td width="50%" valign="top"><img src="docs/assets/earthquake-density.jpg" alt="Local HazardScope earthquake-density animation showing recorded event concentrations" width="100%"><br><strong>Seismic density</strong><br><sub>Recorded epicenters build into geographic concentration patterns.</sub></td>
+<td width="50%" valign="top"><img src="docs/assets/dbscan.jpg" alt="Local HazardScope DBSCAN clustering map with grouped earthquake epicenters and gray noise points" width="100%"><br><strong>DBSCAN clustering</strong><br><sub>Compare geographic neighborhoods while retaining unclustered noise points.</sub></td>
 </tr>
 <tr>
-<td valign="top"><a href="https://hazardscope-usa.streamlit.app/" title="Open the live interactive dashboard"><img src="docs/assets/coordinated.jpg" alt="Linked daily earthquake counts and filtered magnitude-depth scatterplot" width="100%"></a><br><strong>Coordinated analysis</strong><br><sub>Select a day to update a second chart from the same USGS records.</sub></td>
-<td valign="top"><a href="https://hazardscope-usa.streamlit.app/" title="Open the live interactive dashboard"><img src="docs/assets/windflow.jpg" alt="WindFlow visualization based on sampled model wind vectors" width="100%"></a><br><strong>WindFlow</strong><br><sub>Illustrative particles move through a sampled wind-vector field.</sub></td>
+<td valign="top"><img src="docs/assets/coordinated.jpg" alt="Linked daily earthquake counts and filtered magnitude-depth scatterplot" width="100%"><br><strong>Coordinated analysis</strong><br><sub>Select a day to update a second chart from the same USGS records.</sub></td>
+<td valign="top"><img src="docs/assets/windflow.jpg" alt="WindFlow visualization based on sampled model wind vectors" width="100%"><br><strong>WindFlow</strong><br><sub>Illustrative particles move through a sampled wind-vector field.</sub></td>
 </tr>
-<tr><td colspan="2" valign="top"><a href="https://hazardscope-usa.streamlit.app/" title="Open the live interactive dashboard"><img src="docs/assets/forecast.jpg" alt="Animated hourly forecast chart for a selected weather metric" width="100%"></a><br><strong>Hourly weather-model forecast</strong><br><sub>Playback walks through hourly model values; it does not imply live measured weather movement.</sub></td></tr>
+<tr><td colspan="2" valign="top"><img src="docs/assets/forecast.jpg" alt="Animated hourly forecast chart for a selected weather metric" width="100%"><br><strong>Hourly weather-model forecast</strong><br><sub>Playback walks through hourly model values; it does not imply live measured weather movement.</sub></td></tr>
 </table>
 
-> **Screenshots are snapshots, not fixed results.** The values shown can differ after refresh, changing filters, or retrieving a new forecast.
 
-## Explore the six workspaces
-
-| Workspace | Core question | What to explore |
-|:--|:--|:--|
-| **01 · Disaster history** | What do the historical records show? | Hurricanes/tropical storms, historical tsunami origins, wildfire perimeters, river discharge stations, FEMA declarations; source-specific animation and caveats |
-| **02 · Wind streamlines** | How is the sampled model wind field oriented? | WindFlow paths, sampled wind-speed surface, pressure/forecast grids, resolution and particle controls |
-| **03 · Earthquakes** | Where and when were earthquakes recorded? | Animated seismic density, layered Census choropleth, both joins, coordinated views and DBSCAN |
-| **04 · Active alerts & tsunami** | Which official NWS alerts are active in the fetched snapshot? | Supplied warning/zone polygons, severity and urgency, expiration timeline and selected-alert details |
-| **05 · Cross-source research** | How can different sources be compared responsibly? | Source counts with separate meanings; point-weather model forecasts and their interpretation |
-| **06 · Methods & sources** | What generated each claim? | Source provenance, refresh status and limitations |
-
-<details>
-<summary><strong>▶ Guided demonstration: five minutes with HazardScope</strong></summary>
-
-1. **Begin with the source definitions.** In *Disaster history*, inspect one animation and read its coverage caption before inferring anything about impact.
-2. **Set the primary dataset.** Choose **United States**, a USGS date window and magnitude/depth limits in the shared sidebar, then fetch earthquake events.
-3. **Read the thematic map.** In *Earthquakes*, inspect the Census choropleth and epicenter layer. Record matched, unmatched and missing-denominator counts.
-4. **Demonstrate coordination.** In *Coordinated Earthquake Analysis*, click a UTC-day bar (or use the day selector). The magnitude–depth scatterplot should refilter. Clear the selection to recover the full dataset.
-5. **Demonstrate sensitivity.** Use **Jump to DBSCAN Clustering** under the state selector. Compare two neighborhood radii, note `min_samples`, and inspect changes in noise and actual group memberships.
-6. **Check the interpretation.** Read the captions: a high event count or density is not a predicted earthquake hazard or risk score.
-
-</details>
-
----
 
 ## The geographic analysis
 
@@ -152,11 +127,11 @@ For short windows or high magnitude thresholds, very few states may have recorde
 
 ## Coordinated views & DBSCAN
 
-These are two **independent optional bonus routes** for the geographic assignment. HazardScope implements both; they are not simply decorative animations.
+HazardScope implements coordinated selection and DBSCAN sensitivity analysis as distinct analytical interactions.
 
 ### Coordinated earthquake analysis
 
-**User action:** select a **UTC day** in the daily earthquake bar chart (or through the day selector).  
+**User action:** select a **UTC day** in the daily earthquake bar chart (or through the day selector).
 **Linked result:** the adjacent **magnitude-versus-depth scatterplot** filters to that day's recorded events; clearing the selection restores the full fetched population.
 
 This is a **selection-to-data-filter interaction**, distinct from a playback animation. A newly retrieved dataset should be interpreted with its own filter state.
@@ -229,130 +204,66 @@ flowchart LR
 
 ## Run locally
 
-**Prerequisites:** Python 3.11+ (local development was exercised with Python 3.13), Git, internet access for official source retrieval, and a supported browser. The application uses Streamlit, Plotly, NumPy/Pandas, SciPy, scikit-learn, Shapely and PyShp.
+Run commands from the repository root. The tested development environment is Intel macOS with Python 3.13.15 for runtime and Python 3.11.16 for offline PyTorch training. Install compatible Python 3.13 and 3.11 interpreters first. The exact dependency versions were captured locally; clean installation and cross-platform availability must be verified. Internet is needed for dependency installation, live sources and some map assets.
 
 ```bash
-git clone https://github.com/nazishatta/hazardscope-usa.git
-cd hazardscope-usa
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
+# After obtaining the final project branch or submission archive:
+python3.13 -m venv .venv-client
+python3.13 -m venv .venv-server
+python3.11 -m venv .venv-torch
+.venv-client/bin/python -m pip install -r client/requirements.txt
+.venv-server/bin/python -m pip install -r server/requirements.txt
+.venv-torch/bin/python -m pip install -r ml/requirements-training.txt
+.venv-server/bin/python -m ml.build_all --torch-python .venv-torch/bin/python
 ```
 
-Open the local URL printed by Streamlit (typically `http://localhost:8501`).
+The builder verifies frozen dataset hashes, trains both Isolation Forest versions, generates diagnostics, and trains the five-seed autoencoder/PCA experiment. It preserves complete existing artifact groups and stops on partial groups. Only load locally generated, trusted joblib files. Rebuilding is not expected to produce byte-identical files across platforms; numerical regression checks are required. Do not delete existing research outputs to test rebuilding; use an isolated copy.
 
-<details>
-<summary><strong>▶ Windows (PowerShell)</strong></summary>
-
-```powershell
-git clone https://github.com/nazishatta/hazardscope-usa.git
-cd hazardscope-usa
-py -3 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
-```
-
-</details>
-
-<details>
-<summary><strong>▶ Census population key and local configuration</strong></summary>
-
-The Census population acquisition module reads **`CENSUS_API_KEY`** from Streamlit secrets or the server environment when the ACS cache is missing. Configure it locally in `.streamlit/secrets.toml`:
-
-```toml
-CENSUS_API_KEY = "YOUR_CENSUS_API_KEY"
-```
-
-This key must **not** be committed to GitHub. Public visitors should never have to enter a credential. The code attempts to load the official boundary and population resources on the server. An internet connection and reachable Census services are required when uncached.
-
-The source caches under `data/seismic_geography/` are local outputs, not bundled fixed study results.
-
-</details>
-
-### Tests and reproducibility
+Terminal 1 (keep running):
 
 ```bash
-python -m py_compile app.py
-python -m compileall -q src
-python -m pytest -q
+.venv-server/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
 ```
 
-**Scope of validation:** the project contains automated Python tests, but a passing unit-test run alone does **not** certify live API access, working browser selection, every historical endpoint, or a clean cloud deployment. Verify these separately, with the same commit and configuration you intend to publish.
+Terminal 2 (keep running):
 
-<details>
-<summary><strong>▶ Acceptance checks for an academic presentation</strong></summary>
-
-- [ ] The app loads in a clean browser session and the data-fetch buttons operate.
-- [ ] State/region sidebar selection affects more than one workspace.
-- [ ] The choropleth includes polygons **and** epicenter points; its rate, classes and projection are stated.
-- [ ] Both joins are displayed, including spatially unmatched events and missing population joins.
-- [ ] Clicking a UTC-day bar refilters the scatterplot; clearing restores the full set.
-- [ ] DBSCAN shows `eps`, `min_samples`, retained noise and two-run, label-invariant comparison.
-- [ ] Every map has a nearby caption explaining encoding, parameters, coverage and exclusions.
-- [ ] Historical/forecast animations do not imply causal hazard prediction or physical motion.
-- [ ] The public URL works independently of localhost and server-side Census credentials are configured.
-
-</details>
-
-## Project structure
-
-<details open>
-<summary><strong>▶ Core repository modules</strong></summary>
-
-```text
-hazardscope-usa/
-├── app.py                         # Six-tab Streamlit application and shared controls
-├── src/
-│   ├── providers.py               # USGS, NWS, FEMA and weather-source clients
-│   ├── geo.py                     # Region metadata and query footprints
-│   ├── seismic_geography.py       # Census polygons, ACS FIPS join, thematic map
-│   ├── seismic_animation.py       # Earthquake animation integration
-│   ├── quake_bonus.py             # Coordinated charts and DBSCAN controls
-│   ├── dbscan_motion.py           # Animated two-radius clustering comparison
-│   ├── alert_intelligence.py      # Active warning and polygon analysis
-│   ├── disaster_history_intelligence.py  # Five historical disaster explorers
-│   ├── wind_canvas.py             # WindFlow particle animation
-│   ├── wind_surface.py            # Smoothed sampled wind-speed surface
-│   └── weather_timeline_animation.py  # Animated hourly forecast
-├── docs/
-│   └── assets/                    # README screenshots from local application
-├── tests/                         # Automated validation
-├── .streamlit/
-│   └── config.toml                # Streamlit visual configuration
-├── requirements.txt
-├── .gitignore
-└── README.md
+```bash
+API_URL=http://127.0.0.1:8000 .venv-client/bin/python -m streamlit run client/app.py --server.port 8505
 ```
 
-Additional helper modules, embedded HTML renderers and geographic source assets live under `src/`. External data caches and local secrets are not part of the committed evidence.
+Open http://localhost:8505. API documentation: http://127.0.0.1:8000/docs. `/health` checks the legacy model, `/ready` checks all three loaded models, `/models` reports comparative metadata. Prediction routes are `/predict`, `/predict-batch`, `/predict/compare`, `/predict/surface`, and `/predict/activations`. `API_URL` can also be configured in Streamlit secrets. A legacy `COMPARATIVE_API_URL` override, if set, must point to the same unified server.
 
-</details>
+### Optional Census configuration
 
----
+For uncached ACS population retrieval, set `CENSUS_API_KEY` in the environment or `.streamlit/secrets.toml`. Obtain your own key from the Census Bureau; never commit it. Other workspaces and historical ML analysis can be explored without this key. Census joins may be unavailable until the key and source services are accessible.
 
-## Deployment
+### Tests and verification
 
-**Public application:** [**Launch HazardScope USA on Streamlit Community Cloud**](https://hazardscope-usa.streamlit.app/)  
-**Source repository:** [github.com/nazishatta/hazardscope-usa](https://github.com/nazishatta/hazardscope-usa)
+```bash
+python3.13 -m venv .venv-test
+.venv-test/bin/python -m pip install -r requirements-dev.txt
+.venv-test/bin/python -m pytest -q
+.venv-test/bin/python tests/test_http_week12.py --base-url http://127.0.0.1:8000
+```
 
-The dashboard is hosted from the repository's `main` branch with `app.py` as its entrypoint. The live URL is included above; **public runtime verification is separate from the existence of the URL**. Before submitting the project, open the link in a private browser window and check each of the following:
+Development verification as of December 9, 2026: 42 automated tests passed and seven legacy live HTTP checks passed against the unified server; `/ready` reported all three models ready. These checks are not model accuracy metrics. Clean reconstruction, dependency portability and full browser interaction testing remain to be established. The local dependency snapshot is in `requirements-lock.txt`.
 
-1. The application loads without a Python error and the six tabs are accessible.
-2. USGS earthquakes load and the Census polygon and ACS population joins render.
-3. Clicking a UTC day in the coordinated chart refilters the scatterplot; Clear restores all observations.
-4. DBSCAN quick access, clustering animation, noise counts, and two-radius sensitivity comparison work.
-5. NWS, historical-disaster, WindFlow, and weather views load when requested.
-6. `CENSUS_API_KEY` is configured in the Streamlit app **Secrets**, not in Git, and `requirements.txt` includes the needed packages.
+## What is in the repository
 
-Manage deployment and server-side secrets at [Streamlit Community Cloud](https://share.streamlit.io/).
+| Path | Purpose |
+|---|---|
+| `client/` | Streamlit entry point and pinned direct dependencies |
+| `server/` | Unified API entry point and pinned direct dependencies |
+| `app.py`, `src/` | Client implementation, visualizations and assets |
+| `backend/` | Legacy and comparative API implementation |
+| `shared/` | Shared feature transformations and analytical logic |
+| `ml/` | Offline training, model builder, diagnostics and training requirements |
+| `data/` | Frozen source datasets and provenance |
+| `evidence/` | Scientific audit and prior verification evidence |
+| `tests/` | Regression and integration tests |
+| `artifacts/` | Generated locally; excluded from Git |
 
-For the GWU Week 9–10 submission, provide **both** the functioning public Streamlit link and the GitHub repository link in Blackboard.
-
----
-
-## Visualization integrity, accessibility & limitations
+## Limitations, visualization integrity and accessibility
 
 **Interpretation safeguards**
 
@@ -379,25 +290,16 @@ An earthquake **event**, a FEMA **declaration**, an NWS **warning**, a river sta
 
 ## Author, attribution & responsible use
 
-**Nazish Atta** · MS Data Science · George Washington University  
-[GitHub profile](https://github.com/nazishatta) · [HazardScope USA repository](https://github.com/nazishatta/hazardscope-usa) · [Live dashboard](https://hazardscope-usa.streamlit.app/)
+**Nazish Atta** · MS Data Science · George Washington University
+[GitHub profile](https://github.com/nazishatta) · [HazardScope USA repository](https://github.com/nazishatta/hazardscope-usa) · [Earlier dashboard](https://hazardscope-usa.streamlit.app/)
 
 **Third-party data and services:** USGS, U.S. Census Bureau/ACS, NWS, NOAA/NHC/NCEI, NIFC, FEMA and Open-Meteo remain credited to their respective publishers and subject to their own terms. This project does not imply their endorsement.
 
-**AI-assisted development:** AI tools assisted with implementation and documentation. The project author is responsible for verifying the code, sourced results and academic submission requirements.
+**AI-assisted development (author review required):** ChatGPT assisted with code drafting, visualization refinements, API integration, test generation, debugging and documentation.
+The author executed training, local tests and application checks and supplied the results for review.
+Model choices, scientific claims, chart interpretation and the final submission remain the author’s responsibility.
+AI assistance is not independent evidence of model performance; only executed checks are reported as passed.
 
 **Code license:** No repository license has been verified. **Do not assume the project is MIT-licensed** or that external data are relicensed by this README.
 
 **Educational research only. For warnings or emergency decisions, follow official agencies.**
-
-<div align="center">
-
----
-
-### Observe the data. Inspect the geography. Question the interpretation.
-
-[![Back to the source](https://img.shields.io/badge/HAZARDSCOPE%20USA-EXPLORE%20THE%20REPOSITORY-16bea5?style=for-the-badge&logo=github&logoColor=white)](https://github.com/nazishatta/hazardscope-usa)
-
-<sub>Real source records · Explainable geographic joins · Coordinated selection · Spatial clustering</sub>
-
-</div>

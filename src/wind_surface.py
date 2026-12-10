@@ -14,8 +14,7 @@ def smoothed_wind_map(df: pd.DataFrame) -> go.Figure:
     """Plot a smooth but conservative wind-speed field on longitude/latitude axes.
 
     Requires a rectangular sampled field with columns lat, lon and speed.
-    Plotly smooths the *rendering* of the original grid; no values are added to
-    the dataset, and the hover values are sampled/interpolated display values.
+    Missing cells are retained as gaps. Hover values are sampled grid values.
     """
     required = {"lat", "lon", "speed"}
     missing = required.difference(df.columns)
@@ -31,10 +30,8 @@ def smoothed_wind_map(df: pd.DataFrame) -> go.Figure:
     grid = grid.sort_index().sort_index(axis=1)
     if grid.shape[0] < 2 or grid.shape[1] < 2:
         raise ValueError("At least two distinct latitudes and longitudes are required")
-    # Fill isolated missing grid cells in a conservative way, without inventing
-    # observations outside the sampled lat/lon extent.
-    grid = grid.interpolate(axis=0, limit_direction="both")
-    grid = grid.interpolate(axis=1, limit_direction="both")
+    # Keep missing grid cells visibly distinct.
+    # Missing cells remain gaps; no numerical imputation.
     colors = [
         [0.00, "#132543"],
         [0.14, "#225a9e"],
@@ -50,7 +47,8 @@ def smoothed_wind_map(df: pd.DataFrame) -> go.Figure:
         x=grid.columns.to_numpy(dtype=float),
         y=grid.index.to_numpy(dtype=float),
         z=grid.to_numpy(dtype=float),
-        zsmooth="best",
+        zsmooth=False,
+        hoverongaps=False,
         colorscale=colors,
         colorbar=dict(
             title=dict(text="Wind speed<br>km/h", side="top"),
@@ -59,8 +57,8 @@ def smoothed_wind_map(df: pd.DataFrame) -> go.Figure:
             tickfont=dict(color="#b8c9de", size=11),
             outlinewidth=0,
         ),
-        hovertemplate="Longitude %{x:.2f}°<br>Latitude %{y:.2f}°<br>Displayed wind speed %{z:.1f} km/h<extra></extra>",
-        name="Interpolated wind speed",
+        hovertemplate="Longitude %{x:.2f}°<br>Latitude %{y:.2f}°<br>Sampled wind speed %{z:.1f} km/h<extra></extra>",
+        name="Sampled wind speed",
     ))
     # Thin sample contours give a legible gradient without pretending the grid
     # contains more weather model samples than it does.
@@ -75,9 +73,10 @@ def smoothed_wind_map(df: pd.DataFrame) -> go.Figure:
         name="Speed contours",
         showlegend=False,
         ncontours=10,
+        connectgaps=False,
     ))
     fig.update_layout(
-        title=dict(text="Wind Speed & Geographic Patterns", font=dict(size=18)),
+        title=dict(text="Sampled Wind Speed & Geographic Patterns", font=dict(size=18)),
         height=515,
         paper_bgcolor="#080c15",
         plot_bgcolor="#101a2b",

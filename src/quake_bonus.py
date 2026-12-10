@@ -3,6 +3,7 @@
 All data comes from the already-fetched USGS earthquake frame. No network calls.
 """
 from __future__ import annotations
+from src import adaptive_nlg as nlg
 
 import numpy as np
 import pandas as pd
@@ -157,6 +158,7 @@ def render_coordinated(frame):
         current = chosen
         st.session_state['quake_selected_day'] = current
     shown = d[d.utc_day == current] if current in days else d
+    nlg.panel(f'{len(shown):,} of {len(d):,} valid observations in the linked scatterplot. '+nlg.describe(shown,'magnitude','Magnitude')+' '+nlg.describe(shown,'depth_km','Depth','km'),f'Selected UTC day: {current if current in days else "All fetched days"}.','Counts describe retrieved observations, not felt shaking or risk.')
 
     scatter = go.Figure(go.Scatter(
         x=shown.depth_km, y=shown.magnitude, mode='markers',
@@ -207,6 +209,7 @@ def render_dbscan(frame, region_choice='US', truncated=False):
 
     other_eps = comparison_eps
     alt = cluster_summary(dbscan_labels(d,other_eps,min_samples))
+    nlg.dbscan(stats,alt,eps,other_eps,min_samples,truncated)
     st.markdown('**Sensitivity comparison: neighborhood radius**')
     st.dataframe(pd.DataFrame([
         {'eps (km)':eps,'min_samples':min_samples,'clusters':stats['clusters'],'noise points':stats['noise'],'clustered points':stats['clustered']},

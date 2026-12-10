@@ -1,5 +1,6 @@
 """Official NWS alert visualization: no guessed polygons, positions or timestamps."""
 from __future__ import annotations
+from src import adaptive_nlg as nlg
 
 from datetime import datetime, timezone
 import math
@@ -287,6 +288,7 @@ def render_alerts(alerts, metadata, region_choice):
     st.caption(f'NWS active alerts · region: {region_choice} · fetched: {fetched} · snapshots change only when fetched or auto-refreshed')
     if data.empty:
         st.info('The current NWS request returned no active alerts for this selection. This is not a guarantee of safety.')
+        nlg.alerts(data,'All','All','All',fetched)
         return
     categories=['All']+sorted(data['event'].unique())
     a,b,c=st.columns([1.7,1,1])
@@ -297,6 +299,7 @@ def render_alerts(alerts, metadata, region_choice):
     if category!='All':filtered=filtered[filtered.event==category]
     if sev!='All':filtered=filtered[filtered.severity==sev]
     if urgency!='All':filtered=filtered[filtered.urgency==urgency]
+    nlg.alerts(filtered,category,sev,urgency,fetched)
     c1,c2,c3,c4=st.columns(4)
     c1.metric('Matching NWS alerts',len(filtered))
     c2.metric('Official polygon records',int(filtered.has_polygon.sum()))
@@ -311,6 +314,7 @@ def render_alerts(alerts, metadata, region_choice):
             format_func=lambda i: f"{view.iloc[i]['event']} · {view.iloc[i]['severity']} · {view.iloc[i]['area'][:65]}",
             key='haz_nws_selected')
     selected=view.iloc[picked]
+    nlg.panel(f"Selected official alert: {selected['event']}; severity {selected['severity']}; urgency {selected['urgency']}.",f"Affected area: {selected['area'] or 'Not supplied'}.",'Official alert text and expiry govern interpretation; this is not a new warning or a forecast.')
     st.markdown('#### Official warning geography')
     zone_key=str(selected['id'])
     zone_count=len(zone_urls_for_alert(selected))
