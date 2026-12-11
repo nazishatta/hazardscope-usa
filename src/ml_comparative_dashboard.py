@@ -102,6 +102,7 @@ def analyzer(d):
         eid=st.selectbox('USGS event ID',d.id.tolist(),key='cmp_event'); event=d[d.id==eid].iloc[0]; mag=float(event.magnitude); depth=float(event.depth_km); st.write(f'Magnitude {mag:.2f} · reported depth {depth:.2f} km'); st.caption('Frozen historical catalog measurements; not a fresh USGS verification.')
     else:
         c1,c2=st.columns(2); mag=c1.number_input('Magnitude',-2.,10.,5.35,0.01,key='cmp_mag'); depth=c2.number_input('Reported depth (km)',-20.,750.,30.63,0.01,key='cmp_depth')
+        st.caption('Hypothetical measurements entered for model scoring.')
     payload={'magnitude':mag,'depth_km':depth,'reference_region':'california_bbox','event_id':None if event is None else str(event.id)}
     try: models=request('/models'); require(models['status']=='ready','Models unavailable')
     except Exception: st.session_state.pop('cmp_result',None); st.error('Comparative API unavailable. Start the unified API on port 8000 or check API_URL. Historical sections remain available.'); return
@@ -119,7 +120,7 @@ def analyzer(d):
     nlg.comparison(i,a,mag,depth)
     for col,n,v in zip(st.columns(2),[MODELS[0],MODELS[2]],[i,a]):
         col.metric(n+' reference percentile',f"{v['reference_score_percentile']:.2f}"); col.write('Above threshold' if v['classification']=='unusual_in_reference' else 'Below threshold'); col.caption(f"Score {v['anomaly_score']:.5f} · threshold {v['threshold']:.5f}")
-    for warning in r['scope_warnings']: st.warning(warning)
+    for warning in r.get('scope_warnings', []): st.warning(warning)
     if mag<d.magnitude.min() or mag>d.magnitude.max() or depth<d.depth_km.min() or depth>d.depth_km.max(): st.warning('Input outside the observed catalog feature range. Interpret extrapolation cautiously.')
     err=pd.DataFrame({'Feature':['Magnitude','Log depth'],'Standardized squared error':a['standardized_squared_errors']}); plot(px.bar(err,x='Feature',y='Standardized squared error',text_auto='.3f',title='Autoencoder reconstruction error by feature'))
     st.dataframe(pd.DataFrame({'Feature':['Magnitude','log(1 + clipped depth)'],'Input':[mag,np.log1p(max(depth,0))],'Reconstructed':[a['reconstructed_magnitude'],a['reconstructed_log_depth']]}),hide_index=True,width='stretch')
@@ -210,7 +211,7 @@ def reliability(h,report):
     fig.add_vline(x=fixed,line_dash='dash',line_color='#e9bc72',annotation_text='Fixed reference cutoff'); fig.update_yaxes(range=[0,100]); plot(fig)
     st.caption('Sensitivity display only. The original development-defined cutoff remains unchanged; holdout outcomes must not be used to tune it.')
     seeds=pd.DataFrame(report['autoencoder_runs']); seeds['Flag rate (%)']=100*seeds.holdout_flag_rate; plot(px.bar(seeds,x='seed',y='Flag rate (%)',text='holdout_flagged',title='Holdout flag rates across five training seeds')); st.caption('Random initialization influences the selected observations. These rates are not confidence intervals or accuracy estimates.')
-    st.markdown('#### Live model response surfaces'); st.caption('Hypothetical grid; comparable empirical percentiles, not raw scores or risk. Default bounds: magnitude 3–7, depth 0–40 km.')
+    st.markdown('#### Live model response surfaces'); st.caption('The grid evaluates hypothetical magnitude and depth pairs using empirical reference percentiles. Default bounds are magnitude 3–7 and depth 0–40 km.')
     resolution=st.slider('Grid resolution',10,50,30,key='cmp_res'); model=st.radio('Surface model',['Isolation Forest','Autoencoder'],horizontal=True,key='cmp_surface_model')
     if st.button('Generate response surface',key='cmp_surface'):
         st.session_state.pop('cmp_grid',None)
@@ -218,7 +219,9 @@ def reliability(h,report):
         except Exception: st.error('Response surface unavailable. Check comparative API.')
     saved=st.session_state.get('cmp_grid');
     if saved and saved[:2]==(api_url(),resolution):
-        r=saved[2]; k='isolation_forest' if model=='Isolation Forest' else 'autoencoder'; z=np.asarray(r[k]['percentiles']).reshape(r['shape']); fig=go.Figure(go.Surface(x=r['magnitude'],y=r['depth_km'],z=z,cmin=0,cmax=100,colorscale='Viridis',colorbar=dict(title='Percentile'))); fig.update_layout(height=480,scene=dict(xaxis_title='Magnitude',yaxis_title='Depth (km)',zaxis_title='Reference percentile',zaxis=dict(range=[0,100]))); plot(fig); st.caption('Saved API response; regenerate for fresh inference. Surface interpolation is graphical only.'); st.download_button('Download grid (JSON)',json.dumps(r),file_name='response_surface.json',mime='application/json')
+        r=saved[2]
+        for warning in r.get('scope_warnings', []): st.warning(warning)
+        k='isolation_forest' if model=='Isolation Forest' else 'autoencoder'; z=np.asarray(r[k]['percentiles']).reshape(r['shape']); fig=go.Figure(go.Surface(x=r['magnitude'],y=r['depth_km'],z=z,cmin=0,cmax=100,colorscale='Viridis',colorbar=dict(title='Percentile'))); fig.update_layout(height=480,scene=dict(xaxis_title='Magnitude',yaxis_title='Depth (km)',zaxis_title='Reference percentile',zaxis=dict(range=[0,100]))); plot(fig); st.caption('Saved API response; regenerate for fresh inference. Surface interpolation is graphical only.'); st.download_button('Download grid (JSON)',json.dumps(r),file_name='response_surface.json',mime='application/json')
     download(h,'holdout_comparison')
 
 def evidence(d,report,meta):
@@ -255,13 +258,12 @@ def render_section():
 def activation_lab(d):
     st.subheader('Inside the trained autoencoder')
     st.write('Inspect a real forward pass through seed 42. Connections show signed learned weights; node labels show actual standardized activations. This is not a simulation of seismic wave propagation.')
-    source=st.radio('Activation input',['Hypothetical','Historical'],horizontal=True,key='act_source')
-    if source=='Historical':
+    source=st.radio('Activation input',['Hypothetical measurements','Historical catalog event'],horizontal=True,key='act_source')
+    if source=='Historical catalog event':
         eid=st.selectbox('Catalog event',d.id.tolist(),key='act_event'); row=d[d.id==eid].iloc[0]; mag=float(row.magnitude); depth=float(row.depth_km)
     else:
         eid=None; c1,c2=st.columns(2); mag=c1.number_input('Magnitude',-2.,10.,5.35,key='act_mag'); depth=c2.number_input('Depth (km)',-20.,750.,30.63,key='act_depth')
     payload=dict(magnitude=mag,depth_km=depth,reference_region='california_bbox',event_id=eid)
-    if mag<3 or depth<0: st.warning('Below catalog magnitude selection minimum or negative depth clipped to zero.')
     try:
         models=request('/models'); require(models['status']=='ready','Unavailable')
     except Exception:
@@ -274,7 +276,9 @@ def activation_lab(d):
         except Exception: st.error('Activation request failed. Check comparative server.')
     saved=st.session_state.get('act_result')
     if not saved or saved[0]!=sig: return
-    r=saved[1]; layers=r['layers']; names=['Standardized input','Encoder (tanh)','Latent (linear)','Decoder (tanh)','Output (linear)']; coords=[[(i,j-(len(v)-1)/2) for j in range(len(v))] for i,v in enumerate(layers)]
+    r=saved[1]
+    for warning in r.get('scope_warnings', []): st.warning(warning)
+    layers=r['layers']; names=['Standardized input','Encoder (tanh)','Latent (linear)','Decoder (tanh)','Output (linear)']; coords=[[(i,j-(len(v)-1)/2) for j in range(len(v))] for i,v in enumerate(layers)]
     maxw=max(abs(w) for mat in r['weights'] for row in mat for w in row) or 1
     def frame(stage):
         f=go.Figure()
