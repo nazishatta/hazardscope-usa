@@ -6,21 +6,20 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 import os
-import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from shared.features import transform_features
+from shared.inference_contracts import EarthquakeRequest, PredictionResponse
+from backend.model_artifacts import LEGACY_SHA, load_forest
 
 DEFAULT_ARTIFACT = Path(__file__).resolve().parents[1] / "artifacts" / "isolation_forest.joblib"
 
 
-class EarthquakeRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    magnitude: float = Field(ge=-2, le=10, description="Observed or hypothetical earthquake magnitude")
-    depth_km: float = Field(ge=-20, le=750, description="Earthquake depth in km")
-    reference_region: str = Field(pattern="^california_bbox$", description="Supported historical bounding-box reference")
-    event_id: str | None = Field(default=None, max_length=100)
+LEGACY_REFERENCE_COUNT = 3268
+LEGACY_HOLDOUT_COUNT = 753
 
 
 class BatchRequest(BaseModel):
@@ -35,10 +34,10 @@ async def lifespan(app: FastAPI):
     app.state.loading_error = None
     if path.is_file():
         try:
-            # Only load an artifact created by this trusted local training pipeline.
-            bundle = joblib.load(path)
-            assert all(k in bundle for k in ("model", "scaler", "reference_scores_sorted", "metadata"))
-            app.state.artifact = bundle
+            app.state.artifact = load_forest(
+                path, version='seismic-novelty-v0.1', dataset=LEGACY_SHA,
+                reference_count=LEGACY_REFERENCE_COUNT, holdout_count=LEGACY_HOLDOUT_COUNT,
+            )
         except Exception as exc:
             app.state.loading_error = f"Model artifact could not be loaded: {type(exc).__name__}"
     else:
@@ -49,6 +48,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="HazardScope Seismic Model API", version="0.1.0", lifespan=lifespan,
               description="Educational novelty scoring for recorded earthquakes. Not a hazard forecast.")
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(_request: Request, exc: RequestValidationError):
+    # Rejected input and validation context may contain NaN, infinity, or exception objects.
+    detail = [{key: error[key] for key in ('loc', 'msg', 'type')} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={'detail': detail})
 
 
 def get_bundle():
@@ -69,24 +75,6 @@ def model_info():
     return get_bundle()["metadata"]
 
 
-class PredictionResponse(BaseModel):
-    """Novelty-scoring response; neither a risk nor a confidence probability."""
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    event_id: str | None
-    reference_region: str
-    magnitude: float
-    depth_km: float
-    anomaly_score: float
-    reference_score_percentile: float = Field(ge=0, le=100)
-    classification: str
-    model_version: str
-    score_direction: str
-    threshold: float
-    threshold_method: str
-    interpretation_caution: str
-    observed_or_hypothetical: str
-
-
 def score_one(event: EarthquakeRequest, bundle: dict):
     metadata = bundle["metadata"]
     if event.reference_region != metadata["reference_region"]:
@@ -99,7 +87,8 @@ def score_one(event: EarthquakeRequest, bundle: dict):
             "magnitude": event.magnitude, "depth_km": event.depth_km,
             "anomaly_score": score, "reference_score_percentile": round(percentile, 2),
             "classification": "unusual_in_reference" if score >= metadata["threshold"] else "within_reference_range",
-            "model_version": metadata["model_version"], "score_direction": metadata["score_direction"],
+            "model_version": metadata["model_version"], "model_fingerprint": metadata["model_fingerprint"],
+            "score_direction": metadata["score_direction"],
             "threshold": metadata["threshold"], "threshold_method": metadata["threshold_method"],
             "interpretation_caution": metadata["measurement_caution"],
             "observed_or_hypothetical": "observed_record_not_verified_by_api" if event.event_id else "hypothetical_input"}
@@ -110,7 +99,12 @@ def predict(event: EarthquakeRequest):
     return score_one(event, get_bundle())
 
 
-@app.post("/predict-batch")
+class BatchResponse(BaseModel):
+    results: list[PredictionResponse]
+    count: int
+
+
+@app.post("/predict-batch", response_model=BatchResponse)
 def predict_batch(batch: BatchRequest):
     bundle = get_bundle()
     return {"results": [score_one(e, bundle) for e in batch.events], "count": len(batch.events)}
