@@ -16,7 +16,7 @@ from sklearn.preprocessing import StandardScaler
 from shared.features import transform_features, FEATURE_NAMES
 
 
-def train(input_csv: Path, artifact_path: Path, report_path: Path, train_before: str, validation_before: str):
+def train(input_csv: Path, artifact_path: Path, report_path: Path, train_before: str, validation_before: str, model_version: str = "seismic-novelty-v0.1"):
     if not input_csv.is_file():
         raise FileNotFoundError(f"Dataset not found: {input_csv}. Run the official USGS downloader first.")
     raw = pd.read_csv(input_csv)
@@ -51,7 +51,7 @@ def train(input_csv: Path, artifact_path: Path, report_path: Path, train_before:
     if provenance and provenance.get("reference_region") != region:
         raise ValueError("Input provenance region does not match intended model reference region")
     meta = {
-        "model_type": "IsolationForest", "model_version": "seismic-novelty-v0.1",
+        "model_type": "IsolationForest", "model_version": model_version,
         "reference_region": region, "reference_region_kind": "geographic bounding box; not exact state borders",
         "features": FEATURE_NAMES, "training_data_sha256": hashlib.sha256(input_csv.read_bytes()).hexdigest(),
         "train_count": int(len(tr)), "validation_count": int(len(val)), "train_before_utc": str(split1),
@@ -87,8 +87,9 @@ def main():
     parser.add_argument("--report", default="artifacts/validation_report.json")
     parser.add_argument("--train-before", default="2023-01-01")
     parser.add_argument("--validation-before", default="2025-01-01")
+    parser.add_argument("--model-version", default="seismic-novelty-v0.1", choices=["seismic-novelty-v0.1", "seismic-novelty-v0.4"])
     args = parser.parse_args()
-    report = train(Path(args.input), Path(args.artifact), Path(args.report), args.train_before, args.validation_before)
+    report = train(Path(args.input), Path(args.artifact), Path(args.report), args.train_before, args.validation_before, args.model_version)
     print(json.dumps({"training": report["training"], "later_holdout": report["later_holdout"], "interpretation": report["interpretation"]}, indent=2))
 
 

@@ -33,6 +33,14 @@ def test_health_without_model(monkeypatch, tmp_path):
 
 def test_prediction_validations_and_metadata(monkeypatch, tmp_path):
     artifact_path = _create_test_artifact(tmp_path)
+    import json
+    from backend import main
+    report = json.loads((tmp_path / 'test_evaluation.json').read_text())
+    # Give startup its expected reference contract for this synthetic training fixture.
+    metadata = report['model_metadata']
+    monkeypatch.setattr(main, 'LEGACY_SHA', metadata['training_data_sha256'])
+    monkeypatch.setattr(main, 'LEGACY_REFERENCE_COUNT', metadata['train_count'])
+    monkeypatch.setattr(main, 'LEGACY_HOLDOUT_COUNT', metadata['validation_count'])
     monkeypatch.setenv("HAZARDSCOPE_MODEL_PATH", str(artifact_path))
     with TestClient(app) as client:
         assert client.get("/health").status_code == 200

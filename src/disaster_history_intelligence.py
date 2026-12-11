@@ -5,6 +5,7 @@ All datasets are loaded only when their category is selected, cached,
 with explicit limitations and visible failures.
 """
 from __future__ import annotations
+from src import adaptive_nlg as nlg
 import csv
 import html
 import io
@@ -344,8 +345,11 @@ def render_history_center(region="US", bbox=None, region_name=None):
     if not events:
         st.info(f'No {title.lower()} records matched {display_region} under the current source-specific geographic rule and sampled period. This is not evidence that the state had no such disasters.')
         st.caption('Change the state to United States · broad region for the original broader historical explorer.')
+        nlg.history([],selected,display_region,meta.get('coverage','Not supplied'),0)
         return
+    total_before_display_cap=len(events)
     events=events[:2500]
+    nlg.history(events,selected,display_region,meta.get('coverage','Not supplied'),total_before_display_cap)
     c1,c2=st.columns(2)
     c1.metric(f'Records · {display_region}',f'{len(events):,}')
     c2.metric('Period',f"{min(x['year'] for x in events)}–{max(x['year'] for x in events)}")
@@ -368,5 +372,5 @@ def render_history_center(region="US", bbox=None, region_name=None):
         import pandas as pd
         df=pd.DataFrame([{k:v for k,v in item.items() if k!='path'} for item in events])
         st.dataframe(df,hide_index=True,use_container_width=True)
-        st.download_button('Download selected historical records CSV',df.to_csv(index=False).encode(),'hazardscope_'+selected+'_historical.csv','text/csv')
+        st.download_button('Download selected records CSV',df.to_csv(index=False).encode(),'hazardscope_'+selected+'_historical.csv','text/csv')
     st.link_button('Official source documentation',URLS[selected])

@@ -1,0 +1,11 @@
+HazardScope USA — Historical USGS Event-Type Quality Audit v0.3
+=========================================================
+Frozen model CSV records: 4021
+Currently matched original IDs: 4021
+Unmatched original IDs (UNKNOWN type): 0
+MATCHED_EARTHQUAKE: 4019
+MATCHED_OTHER_TYPE: 2
+
+Important: This compares a 2026 current catalog response with an earlier frozen data snapshot.
+Do not overwrite the original CSV or model based on this audit alone.
+No model fitting, GitHub operations, or deployment was performed.

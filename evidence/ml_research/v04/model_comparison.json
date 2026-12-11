@@ -1,0 +1,105 @@
+{
+  "identical_holdout_size": 753,
+  "v01_holdout_flagged": 82,
+  "v04_holdout_flagged": 85,
+  "both_flagged": 80,
+  "v01_only_flagged": 2,
+  "v04_only_flagged": 5,
+  "classification_changes": 7,
+  "flag_jaccard_overlap": 0.9195402298850575,
+  "v01_threshold": 0.6092261220753782,
+  "v04_threshold": 0.6075372471548581,
+  "old_flag_share_percent": 10.889774236387781,
+  "new_flag_share_percent": 11.288180610889773,
+  "top10_changed_events": [
+    {
+      "id": "nc73834131",
+      "magnitude": 3.66,
+      "depth_km": 26.26,
+      "v01_score": 0.6100364524010065,
+      "v04_score": 0.6047463232502218,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/nc73834131"
+    },
+    {
+      "id": "nc73947835",
+      "magnitude": 4.03,
+      "depth_km": 23.63,
+      "v01_score": 0.6080894984442687,
+      "v04_score": 0.6286765692705515,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/nc73947835"
+    },
+    {
+      "id": "ci40746912",
+      "magnitude": 4.86,
+      "depth_km": 8.49,
+      "v01_score": 0.6025842919747518,
+      "v04_score": 0.6156798211655953,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci40746912"
+    },
+    {
+      "id": "ci40675215",
+      "magnitude": 4.87,
+      "depth_km": 7.26,
+      "v01_score": 0.6024614545566715,
+      "v04_score": 0.6159487371505202,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci40675215"
+    },
+    {
+      "id": "ci40865192",
+      "magnitude": 4.6,
+      "depth_km": 11.98,
+      "v01_score": 0.5914646427125055,
+      "v04_score": 0.6084831044408308,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci40865192"
+    },
+    {
+      "id": "ci40731623",
+      "magnitude": 4.71246919380642,
+      "depth_km": 11.35,
+      "v01_score": 0.5996438885029003,
+      "v04_score": 0.6112218283494304,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci40731623"
+    },
+    {
+      "id": "nc75104211",
+      "magnitude": 3.32,
+      "depth_km": 28.8500003814697,
+      "v01_score": 0.6195160768482738,
+      "v04_score": 0.5995951969000597,
+      "source_url": "https://earthquake.usgs.gov/earthquakes/eventpage/nc75104211"
+    }
+  ],
+  "depth_at_or_below_1km": {
+    "total": 59,
+    "v01_flagged": 50,
+    "v04_flagged": 50
+  },
+  "depth_above_20km": {
+    "total": 38,
+    "v01_flagged": 18,
+    "v04_flagged": 17
+  },
+  "depth_1_to_20km": {
+    "total": 656,
+    "v01_flagged": 14,
+    "v04_flagged": 18
+  },
+  "schema": "hazardscope-v0.4-model-comparison",
+  "created_utc": "2026-11-12T19:09:31.044299+00:00",
+  "v01_model_version": "seismic-novelty-v0.1",
+  "v04_model_version": "seismic-novelty-v0.4-earthquake-only",
+  "original_source_records": 4021,
+  "earthquake_only_source_records": 4019,
+  "removed_training_records": {
+    "nn00670366": "explosion",
+    "us7000gdri": "mining explosion"
+  },
+  "original_train_count": 3268,
+  "earthquake_only_train_count": 3266,
+  "original_holdout_count": 753,
+  "earthquake_only_holdout_count": 753,
+  "earthquake_only_source_sha256": "d71210cfa4efda3f9e91cab7d75a1e3091113fb245d7b9c738d9eeb391e31797",
+  "comparison_csv_sha256": "daea86d6dbeeffc032c426273948b560ab48c0fb0c28486858c2411e637f55ee",
+  "v04_model_artifact_sha256": "e6ce964b003717f4cbc29781b9cc39f7f299ad4a9b35a6e7a36077c6c31b3ffd",
+  "scientific_caution": "A difference in unsupervised flags is not improvement in forecast accuracy or earthquake hazard assessment"
+}

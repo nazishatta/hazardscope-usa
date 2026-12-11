@@ -1,0 +1,135 @@
+{
+  "schema": "hazardscope-source-quality-v0.3",
+  "audited_utc": "2026-11-12T18:53:32.968923+00:00",
+  "scientific_scope": "Current preferred USGS catalog attributes matched by event ID against frozen model-training source; current values may have changed",
+  "source_data_sha256": "5778f1e42163c0ba6941dc7629f244ac50552d65e4ef84fa658687ffec7adadc",
+  "saved_model_version": "seismic-novelty-v0.1",
+  "original_source_rows": 4021,
+  "original_source_unique_ids": 4021,
+  "currently_matched_event_ids": 4021,
+  "unmatched_historical_ids": 0,
+  "verification_status_counts": {
+    "MATCHED_EARTHQUAKE": 4019,
+    "MATCHED_OTHER_TYPE": 2
+  },
+  "current_unfiltered_query_event_types": {
+    "earthquake": 4019,
+    "explosion": 1,
+    "mining explosion": 1
+  },
+  "current_unfiltered_catalog_count": 4021,
+  "current_query_years": [
+    {
+      "year": 2018,
+      "unfiltered_api_count": 195,
+      "earthquake_filtered_api_count": 194,
+      "returned_feature_count": 195,
+      "query": {
+        "starttime": "2018-01-01T00:00:00",
+        "endtime": "2018-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    },
+    {
+      "year": 2019,
+      "unfiltered_api_count": 1399,
+      "earthquake_filtered_api_count": 1399,
+      "returned_feature_count": 1399,
+      "query": {
+        "starttime": "2019-01-01T00:00:00",
+        "endtime": "2019-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    },
+    {
+      "year": 2020,
+      "unfiltered_api_count": 926,
+      "earthquake_filtered_api_count": 926,
+      "returned_feature_count": 926,
+      "query": {
+        "starttime": "2020-01-01T00:00:00",
+        "endtime": "2020-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    },
+    {
+      "year": 2021,
+      "unfiltered_api_count": 464,
+      "earthquake_filtered_api_count": 464,
+      "returned_feature_count": 464,
+      "query": {
+        "starttime": "2021-01-01T00:00:00",
+        "endtime": "2021-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    },
+    {
+      "year": 2022,
+      "unfiltered_api_count": 284,
+      "earthquake_filtered_api_count": 283,
+      "returned_feature_count": 284,
+      "query": {
+        "starttime": "2022-01-01T00:00:00",
+        "endtime": "2022-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    },
+    {
+      "year": 2023,
+      "unfiltered_api_count": 294,
+      "earthquake_filtered_api_count": 294,
+      "returned_feature_count": 294,
+      "query": {
+        "starttime": "2023-01-01T00:00:00",
+        "endtime": "2023-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    },
+    {
+      "year": 2024,
+      "unfiltered_api_count": 459,
+      "earthquake_filtered_api_count": 459,
+      "returned_feature_count": 459,
+      "query": {
+        "starttime": "2024-01-01T00:00:00",
+        "endtime": "2024-12-31T23:59:59.999",
+        "minmagnitude": 3.0,
+        "minlatitude": 32.0,
+        "maxlatitude": 42.2,
+        "minlongitude": -125.0,
+        "maxlongitude": -114.0
+      }
+    }
+  ],
+  "local_integrity": "PASS_SOURCE_AND_MODEL_INTEGRITY",
+  "model_data_modified": false,
+  "depth_uncertainty_note": "USGS summary GeoJSON often omits depthError. Missing values are NOT zero uncertainty. Detailed event metadata may require separate queries.",
+  "reconciliation_note": "An unmatched ID does not prove a non-earthquake; USGS catalog entries/parameters may change between retrievals. An event type from the present-day catalog is not a guarantee it had the same classification at original download time.",
+  "model_retraining_status": "NOT_PERFORMED",
+  "training_data_status": "UNCHANGED",
+  "comparison_csv_sha256": "0189751ce3f0db0eb1540dfeab9c9ae86a934862057ff914d84c9b0b66d15d92"
+}

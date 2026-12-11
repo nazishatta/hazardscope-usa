@@ -1,0 +1,26 @@
+{
+  "source": "USGS FDSN Earthquake Catalog API",
+  "source_documentation": "https://earthquake.usgs.gov/fdsnws/event/1/",
+  "reference_region": "california_bbox",
+  "region_kind": "geographic bounding box, not state boundaries",
+  "query": {
+    "starttime": "2018-01-01",
+    "endtime": "2025-01-01",
+    "minmagnitude": 3.0,
+    "minlatitude": 32.0,
+    "maxlatitude": 42.2,
+    "minlongitude": -125.0,
+    "maxlongitude": -114.0
+  },
+  "reported_count": 4021,
+  "raw_rows_read": 4021,
+  "valid_unique_rows": 4021,
+  "retrieved_utc": "2026-11-12T05:49:17.430410+00:00",
+  "request_urls": [
+    "https://earthquake.usgs.gov/fdsnws/event/1/query?starttime=2018-01-01&endtime=2025-01-01&minmagnitude=3.0&minlatitude=32.0&maxlatitude=42.2&minlongitude=-125.0&maxlongitude=-114.0&format=geojson&orderby=time-asc&limit=4021&offset=1"
+  ],
+  "coverage_start_utc": "2018-01-01T01:35:34.240000+00:00",
+  "coverage_end_utc": "2024-12-30T20:40:23.686000+00:00",
+  "caution": "Event magnitude completeness varies by location, time, and reporting threshold. Does not represent hazard probability.",
+  "csv_sha256": "5778f1e42163c0ba6941dc7629f244ac50552d65e4ef84fa658687ffec7adadc"
+}

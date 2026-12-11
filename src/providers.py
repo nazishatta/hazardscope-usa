@@ -119,19 +119,22 @@ def weather_point(lat,lon,days=3):
     args={'latitude':round(float(lat),4),'longitude':round(float(lon),4),
           'current':'temperature_2m,relative_humidity_2m,pressure_msl,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation',
           'hourly':'temperature_2m,pressure_msl,wind_speed_10m,wind_gusts_10m,precipitation',
-          'forecast_days':int(days),'timezone':'auto'}
+          'forecast_days':int(days),'timezone':'UTC'}
     obj=fetch_json(METEO_URL,args,timeout=30)
     if not isinstance(obj,dict) or not isinstance(obj.get('current'),dict) or not isinstance(obj.get('hourly'),dict):
         raise DataSourceError('Missing weather current/hourly fields.')
+    if obj.get('utc_offset_seconds') != 0:
+        raise DataSourceError('Open-Meteo did not confirm a zero UTC offset for the point forecast.')
     hourly=obj['hourly']; times=hourly.get('time')
     if not isinstance(times,list):raise DataSourceError('Missing hourly time array.')
     fields=['temperature_2m','pressure_msl','wind_speed_10m','wind_gusts_10m','precipitation']
     if any(not isinstance(hourly.get(x),list) or len(hourly[x])!=len(times) for x in fields):
         raise DataSourceError('Incomplete hourly weather arrays.')
-    df=pd.DataFrame({'time':pd.to_datetime(times,errors='coerce'),**{x:hourly[x] for x in fields}})
-    df=df.dropna(subset=['time'])
+    df=pd.DataFrame({'time':pd.to_datetime(times,errors='coerce',utc=True),**{x:hourly[x] for x in fields}})
+    df=df.dropna(subset=['time']).sort_values('time',kind='stable').drop_duplicates('time').reset_index(drop=True)
     return obj['current'],df,{'endpoint':METEO_URL,'query':args,'fetched_utc':datetime.now(timezone.utc).isoformat(),
-          'units':obj.get('current_units',{}),'timezone':obj.get('timezone','unspecified'),'returned':len(df)}
+          'units':obj.get('current_units',{}),'timezone':obj.get('timezone','unspecified'),
+          'utc_offset_seconds':obj['utc_offset_seconds'],'returned':len(df)}
 
 def wind_grid(bounds,rows=8,cols=13):
     """Collect model-derived current wind at a coarse lattice. Request explicit multi-coordinate batches."""
