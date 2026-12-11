@@ -22,40 +22,56 @@ HazardScope supports students and exploratory hazard researchers with seven inte
 
 ## Where it runs
 
-The final version is designed for local execution with one Streamlit client and one FastAPI server. The [earlier public dashboard](https://hazardscope-usa.streamlit.app/) is not evidence of deployment of this final client–server version. Final cloud deployment is not verified.
+Run Streamlit and FastAPI locally. Streamlit renders the dashboard, retrieves source data and reads historical diagnostics. FastAPI loads the three live models from local artifacts. The final client–server version was verified locally.
 
 ```mermaid
 flowchart TD
   U[Browser] --> C[Streamlit client :8505]
   C --> S[Unified FastAPI :8000]
-  C --> D[Official source APIs and historical diagnostics]
+  C --> D[Source APIs]
+  C --> H[Generated historical diagnostics]
   S --> M[Locally generated IF v0.1, IF v0.4 and autoencoder]
   F[Frozen USGS catalogs] --> T[Offline model training and diagnostics]
   T --> M
-  T --> D
+  T --> H
 ```
 
 ## Seismic ML Intelligence
 
-The frozen USGS catalog covers 2018–2024, magnitude ≥3, in an approximate California-area bounding box (32–42.2° N, 125–114° W), not the exact state boundary. The original catalog contains 4,021 records; a later USGS classification audit identified two non-earthquake records. The earthquake-only catalog contains 4,019 records: 3,266 development observations (2018–2022) and 753 later holdout observations (2023–2024). Original measurements were retained rather than silently replaced with revised catalog measurements.
+### Research subviews
 
-Both features are magnitude and `log1p(max(depth_km, 0))`, standardized using the relevant fitting partition. Isolation Forest uses 200 trees and seed 42. The PyTorch autoencoder has architecture 2→8→1→8→2, Tanh hidden activations and a linear one-dimensional bottleneck and output. It fits on 2018–2021 (2,983 records), uses 2022 (283 records) for internal validation and early stopping, and retains seed 42 as the predefined primary run. PCA with one component provides a historical linear reconstruction baseline. The two reconstruction models use the same fitting partition; Isolation Forest fits on 2018–2022. The primary novelty thresholds are empirical 95th percentiles of development scores; the holdout is not used to calibrate them.
+| Subview | Analytical task |
+|---|---|
+| Overview | Compare historical novelty rates and model agreement |
+| Event analyzer | Score hypothetical measurements or a frozen catalog event with the comparative Isolation Forest and autoencoder |
+| Spatial intelligence | Inspect historical epicenters and hypocenters in linked and 3D views |
+| Neural laboratory | Review training history and trace a forward pass through the trained autoencoder |
+| Model reliability | Explore threshold sensitivity, agreement, seed variation and live response surfaces |
+| Scientific evidence | Inspect the frozen catalog, methods, model provenance and limitations |
+| Legacy explorer | Use the original Isolation Forest and its historical diagnostics |
 
-| Model | Later holdout flags | Flag rate |
-|---|---:|---:|
-| Isolation Forest v0.4 | 85/753 | 11.29% |
-| PCA | 58/753 | 7.70% |
-| Autoencoder, seed 42 | 64/753 | 8.50% |
+### Reference data and evaluation
 
-Of 753 holdout records, 632 were flagged by none, 42 by exactly one, 72 by exactly two and 7 by all three. Across five autoencoder seeds, holdout flag rates ranged from 5.84% to 9.96%. These are descriptive novelty rates and model disagreements, not accuracy, sensitivity, specificity or calibrated risk. Different fitting periods limit direct comparison. The original Isolation Forest v0.1 is retained as a legacy reference (4,021 records, 82/753 holdout flags).
+The frozen USGS query selected magnitude ≥3 from 2018 through 2024 in a California-area bounding box (32–42.2° N, 125–114° W). Global sidebar filters do not redefine this reference. The original catalog contains 4,021 records. A later classification audit excluded explosion `nn00670366` and mining explosion `us7000gdri` from the earthquake-only catalog while preserving the original magnitude, depth and time of retained records. Both catalogs have the same 753 holdout events (2023–2024). Their 2018–2022 development sets have 3,268 and 3,266 records, respectively.
 
-The live API returns scores, empirical percentiles, classifications, reconstruction errors and actual intermediate neural activations. Response surfaces evaluate hypothetical input combinations; they are not geographic hazard forecasts. PCA is historical only. Training uses PyTorch; live autoencoder inference uses exported numerical parameters and NumPy. Cross-environment inference was checked against all 4,019 saved scores (maximum absolute difference approximately 4.04e-6; no flag mismatches in that check).
+Models use magnitude and `log1p(max(depth_km, 0))`, then standardize both features using their fitting partition. Negative depths remain in the source CSV. Each Isolation Forest fits on its own full development partition with 200 trees and seed 42. The one-component PCA baseline and the PyTorch autoencoder fit on 2,983 records from 2018–2021. The autoencoder uses the 283 records from 2022 for early stopping. Its layers are 2→8→1→8→2, with Tanh hidden activations and a linear bottleneck and output. Seed 42 is the predefined primary run. PCA is historical only. Live autoencoder inference uses the exported weights and NumPy.
 
-Historical datasets and provenance are included under `data/`; classification audit and Isolation Forest comparison evidence are under `evidence/ml_research/`. Generated model files and diagnostics are rebuilt locally.
+Each fixed threshold is the empirical 95th percentile of its 2018–2022 development scores. That population includes the autoencoder's internal validation year. Records at or above the cutoff are flagged. The later holdout is reserved for descriptive evaluation.
+
+| Model | Fixed cutoff (rounded) | Holdout flags | Flag rate |
+|---|---:|---:|---:|
+| Legacy Isolation Forest v0.1 | 0.60922612 | 82/753 | 10.89% |
+| Earthquake-only Isolation Forest v0.4 | 0.60753725 | 85/753 | 11.29% |
+| PCA reconstruction baseline | 1.97945154 | 58/753 | 7.70% |
+| Autoencoder, seed 42 | 2.07735401 | 64/753 | 8.50% |
+
+The two forests agreed on 80 flagged events. Among the three earthquake-only methods, 632 events were flagged by none, 42 by exactly one, 72 by exactly two and seven by all three. Autoencoder seeds 42–46 flagged 64, 75, 47, 44 and 48 holdout events, respectively (5.84–9.96%). The holdout has no verified anomaly labels. These figures describe novelty relative to the chosen reference and help compare model behavior. They do not measure supervised accuracy, forecast skill or hazard probability. Different fitting periods and model score definitions limit direct comparisons.
+
+The [frozen datasets](data), [event classification evidence](evidence/ml_research/v03) and [forest comparison evidence](evidence/ml_research/v04) are included. The model builder checks both source hashes and creates validation reports, diagnostics and reconstruction scores under `artifacts/`. See the [inference API](docs/INFERENCE_API.md) for request and response details.
 
 ## Interface gallery
 
-The following are earlier local-session screenshots, not evidence of the final version's runtime or public deployment.
+These earlier local captures illustrate the assignment interactions.
 
 <table>
 <tr>
@@ -197,24 +213,23 @@ flowchart LR
 - **Caching:** recent requests may be reused for short intervals. The app shows fetch metadata and warns about stale filter combinations.
 - **Historical playback:** accelerated presentation of records, not real-time hazard motion.
 - **WindFlow:** particles are numerically advected through one sampled model wind field; they are not physical tracked air parcels.
-- **Weather animation:** compressed playback across *forecast hours*, not weather happening in accelerated real time.
+- **Weather displays:** forecast playback steps through model-derived hours in UTC. The national atmospheric background is illustrative. The state header shows timestamped Open-Meteo reference-point weather and can be made static.
 - **Emergency use:** consult official agencies. An absence of an alert in a fetched snapshot does not prove safety.
 
 ---
 
 ## Run locally
 
-Run commands from the repository root. The tested development environment is Intel macOS with Python 3.13.15 for runtime and Python 3.11.16 for offline PyTorch training. Install compatible Python 3.13 and 3.11 interpreters first. The exact dependency versions were captured locally; clean installation and cross-platform availability must be verified. Internet is needed for dependency installation, live sources and some map assets.
+Run these commands from the repository root with Python 3.13 for the combined client, server and test environment, and Python 3.11 for offline PyTorch training. The project uses pinned direct dependencies for the runtime and a separate pinned training manifest. The local transitive dependency snapshot in `requirements-lock.txt` is specific to the development Mac. Package availability on other platforms may differ. Installing dependencies, retrieving live data and loading some basemap assets require network access.
 
 ```bash
-# After obtaining the final project branch or submission archive:
-python3.13 -m venv .venv-client
-python3.13 -m venv .venv-server
+python3.13 -m venv .venv-runtime
 python3.11 -m venv .venv-torch
-.venv-client/bin/python -m pip install -r client/requirements.txt
-.venv-server/bin/python -m pip install -r server/requirements.txt
+.venv-runtime/bin/python -m pip install -r requirements-dev.txt
 .venv-torch/bin/python -m pip install -r ml/requirements-training.txt
-.venv-server/bin/python -m ml.build_all --torch-python .venv-torch/bin/python
+.venv-runtime/bin/python -m pip check
+.venv-torch/bin/python -m pip check
+.venv-runtime/bin/python -m ml.build_all --torch-python .venv-torch/bin/python
 ```
 
 The builder verifies frozen dataset hashes, trains both Isolation Forest versions, generates diagnostics, and trains the five-seed autoencoder/PCA experiment. It preserves complete existing artifact groups and stops on partial groups. Only load locally generated, trusted joblib files. Rebuilding is not expected to produce byte-identical files across platforms; numerical regression checks are required. Do not delete existing research outputs to test rebuilding; use an isolated copy.
@@ -222,16 +237,16 @@ The builder verifies frozen dataset hashes, trains both Isolation Forest version
 Terminal 1 (keep running):
 
 ```bash
-.venv-server/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
+.venv-runtime/bin/python -m uvicorn server.main:app --host 127.0.0.1 --port 8000
 ```
 
 Terminal 2 (keep running):
 
 ```bash
-API_URL=http://127.0.0.1:8000 .venv-client/bin/python -m streamlit run client/app.py --server.port 8505
+API_URL=http://127.0.0.1:8000 .venv-runtime/bin/python -m streamlit run client/app.py --server.port 8505
 ```
 
-Open http://localhost:8505. API documentation: http://127.0.0.1:8000/docs. `/health` checks the legacy model, `/ready` checks all three loaded models, `/models` reports comparative metadata. Prediction routes are `/predict`, `/predict-batch`, `/predict/compare`, `/predict/surface`, and `/predict/activations`. `API_URL` can also be configured in Streamlit secrets. A legacy `COMPARATIVE_API_URL` override, if set, must point to the same unified server.
+Open http://localhost:8505 and check all three models with `curl -fsS http://127.0.0.1:8000/ready`. FastAPI serves the live OpenAPI interface at http://127.0.0.1:8000/docs. See the [API guide](docs/INFERENCE_API.md) for all nine routes, contracts and a verified example. `API_URL` can also be configured in Streamlit secrets. A legacy `COMPARATIVE_API_URL` override, if set, must point to the same unified server.
 
 ### Optional Census configuration
 
@@ -240,26 +255,33 @@ For uncached ACS population retrieval, set `CENSUS_API_KEY` in the environment o
 ### Tests and verification
 
 ```bash
-python3.13 -m venv .venv-test
-.venv-test/bin/python -m pip install -r requirements-dev.txt
-.venv-test/bin/python -m pytest -q
-.venv-test/bin/python tests/test_http_week12.py --base-url http://127.0.0.1:8000
+.venv-runtime/bin/python -m pytest -q
+# With the unified API still running:
+.venv-runtime/bin/python tests/test_http_week12.py --base-url http://127.0.0.1:8000
 ```
 
-Development verification as of December 9, 2026: 42 automated tests passed and seven legacy live HTTP checks passed against the unified server; `/ready` reported all three models ready. These checks are not model accuracy metrics. Clean reconstruction, dependency portability and full browser interaction testing remain to be established. The local dependency snapshot is in `requirements-lock.txt`.
+The automated suite covers response contracts, runtime failures, scientific calculations and dashboard behavior. An isolated local source snapshot rebuilt the artifacts and passed 142 regression tests and seven live legacy HTTP checks on Intel macOS (Python 3.13.15 runtime, Python 3.11.16 training). A focused Chrome check exercised live prediction, the activation trace and surface downloads. The separate HTTP script checks the running server’s legacy endpoints and invalid-input handling. For a reconstruction check, compare the regenerated validation reports and diagnostics to the holdout table above. The dataset sidecar files record the expected SHA-256 hashes. To verify the source files separately on macOS:
+
+```bash
+shasum -a 256 data/usgs_california_bbox_2018_2024.csv data/reference_v04/earthquake_only_4019.csv
+```
+
+Compare the results to the `csv_sha256` values in the adjacent `.metadata.json` files.
 
 ## What is in the repository
 
 | Path | Purpose |
 |---|---|
-| `client/` | Streamlit entry point and pinned direct dependencies |
-| `server/` | Unified API entry point and pinned direct dependencies |
+| `client/app.py` | Streamlit entry point. Direct runtime pins are in `client/requirements.txt`. |
+| `server/main.py` | Unified FastAPI entry point. Direct runtime pins are in `server/requirements.txt`. |
 | `app.py`, `src/` | Client implementation, visualizations and assets |
 | `backend/` | Legacy and comparative API implementation |
-| `shared/` | Shared feature transformations and analytical logic |
-| `ml/` | Offline training, model builder, diagnostics and training requirements |
-| `data/` | Frozen source datasets and provenance |
-| `evidence/` | Scientific audit and prior verification evidence |
+| `shared/` | Shared feature transformations, analytical logic and validated inference contracts |
+| `ml/` | Model reconstruction via `build_all.py`, offline training via `train_model.py` and `train_autoencoder.py`, and forest diagnostics via `build_diagnostics_v02.py` |
+| `data/` | Frozen source datasets, query metadata and checksums |
+| `.streamlit/config.toml` | Tracked dashboard configuration. Local secrets are ignored. |
+| `docs/assets/` | Interface screenshots used in the README gallery |
+| `evidence/` | Archived Week 11–12 assignment figures in `week11_12/` and frozen classification and model-comparison evidence in `ml_research/` |
 | `tests/` | Regression and integration tests |
 | `artifacts/` | Generated locally; excluded from Git |
 
@@ -280,7 +302,7 @@ Development verification as of December 9, 2026: 42 automated tests passed and s
 The interface uses text labels, legend keys, selectable controls and data tables in addition to graphic encodings. Motion-enabled views include playback controls where implemented. **Comprehensive keyboard, assistive-technology, reduced-motion and mobile accessibility testing has not been completed**; do not regard the visuals as fully accessibility-certified.
 
 <details>
-<summary><strong>▶ Why the six sources should not be summed into one “hazard score”</strong></summary>
+<summary><strong>▶ Why source measures should not be summed into one “hazard score”</strong></summary>
 
 An earthquake **event**, a FEMA **declaration**, an NWS **warning**, a river station **discharge reading** and an Open-Meteo **forecast value** have different populations, geographic units, collection periods and meanings. Their counts are not directly additive, and a visually larger number does not automatically indicate a greater threat. *Cross-source research* exists to make those distinctions explicit.
 
@@ -291,14 +313,11 @@ An earthquake **event**, a FEMA **declaration**, an NWS **warning**, a river sta
 ## Author, attribution & responsible use
 
 **Nazish Atta** · MS Data Science · George Washington University
-[GitHub profile](https://github.com/nazishatta) · [HazardScope USA repository](https://github.com/nazishatta/hazardscope-usa) · [Earlier dashboard](https://hazardscope-usa.streamlit.app/)
+[GitHub profile](https://github.com/nazishatta) · [HazardScope USA repository](https://github.com/nazishatta/hazardscope-usa)
 
 **Third-party data and services:** USGS, U.S. Census Bureau/ACS, NWS, NOAA/NHC/NCEI, NIFC, FEMA and Open-Meteo remain credited to their respective publishers and subject to their own terms. This project does not imply their endorsement.
 
-**AI-assisted development (author review required):** ChatGPT assisted with code drafting, visualization refinements, API integration, test generation, debugging and documentation.
-The author executed training, local tests and application checks and supplied the results for review.
-Model choices, scientific claims, chart interpretation and the final submission remain the author’s responsibility.
-AI assistance is not independent evidence of model performance; only executed checks are reported as passed.
+**Proposed AI-use disclosure for author confirmation.** I used ChatGPT for planning, review, and drafting explanations. I used OpenAI Codex for implementation assistance, debugging, writing and running regression tests, browser verification, and documentation edits. These tools contributed to code and other submission materials. I take responsibility for the submitted work, including model choices, scientific claims, and interpretation. Before submission, I will confirm that this disclosure accurately reflects my own contribution and meets the course AI-use policy.
 
 **Code license:** No repository license has been verified. **Do not assume the project is MIT-licensed** or that external data are relicensed by this README.
 
