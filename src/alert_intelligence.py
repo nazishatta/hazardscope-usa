@@ -372,11 +372,14 @@ def render_alerts(alerts, metadata, region_choice):
     with st.expander('Inspect fetched NWS records'):
         st.dataframe(view[['event','severity','urgency','area','headline','effective','expires','has_polygon']],width='stretch',hide_index=True)
     st.caption('Alert records are not counts of storms or disasters. A missing alert or missing geometry is not a safety guarantee. Follow NWS and tsunami.gov for emergency decisions.')
-    st.markdown('#### Tsunami-specific resources')
     tsunami=data[data.event.str.contains('Tsunami',case=False,na=False)]
     if tsunami.empty:
         st.info('No tsunami-related alert appears in this fetched NWS response. This is not a guarantee of no tsunami hazard.')
     else:
         st.dataframe(tsunami[['event','severity','urgency','area','headline','expires']],hide_index=True,width='stretch')
+
+
+def render_tsunami_resources():
+    st.markdown('#### Tsunami-specific resources')
     st.link_button('NOAA historical tsunami database','https://www.ncei.noaa.gov/products/natural-hazards/tsunamis-earthquakes-volcanoes/tsunamis')
     st.link_button('Official tsunami warning center','https://www.tsunami.gov/')
