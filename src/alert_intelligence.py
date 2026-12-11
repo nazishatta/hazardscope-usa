@@ -324,7 +324,7 @@ def render_alerts(alerts, metadata, region_choice):
         resolved=active_geo.get('geometry',[])
     if zone_count and not selected['has_polygon']:
         st.caption(f'This alert references {len(selected["affected_zones"])} official NWS affected zones. Download their boundaries on demand; zone geography is an administrative coverage area, not a precise hazard footprint.')
-        if st.button(f'Load official NWS affected zones ({zone_count} max)',key='haz_nws_load_zones'):
+        if st.button(f'Load NWS zones (max {zone_count})',key='haz_nws_load_zones'):
             with st.spinner('Retrieving official NWS zone boundaries…'):
                 geoms,attempted,failures,omitted=read_zone_geometry(selected)
             st.session_state['haz_nws_zone_data']={'key':zone_key,'geometry':geoms}

@@ -26,14 +26,12 @@ def fresh(d, now=None):
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError): return False
 
 CODES={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Light freezing drizzle',57:'Heavy freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Light freezing rain',67:'Heavy freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Light rain showers',81:'Rain showers',82:'Heavy rain showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with heavy hail'}
-def classify(code, wind):
-    code=int(code); label=CODES[code]
+def classify(code):
     if code in (95,96,99): phase='storm'
     elif code in (71,73,75,77,85,86): phase='snow'
     elif code in (51,53,55,56,57,61,63,65,66,67,80,81,82): phase='rain'
-    elif isinstance(wind,(int,float)) and math.isfinite(wind) and wind>=25: phase='wind'
     else: phase='calm'
-    return label,phase
+    return phase
 
 def value(d,key,unit):
     v=d.get(key)
@@ -43,7 +41,7 @@ def value(d,key,unit):
 def scene(data):
     if not fresh(data): return "neutral"
     code=int(data['weather_code'])
-    label, phase=classify(code,data.get('wind_speed_10m'))
+    phase=classify(code)
     if phase != 'calm': return phase
     if code in (45,48): return 'fog'
     if code==3: return 'cloud'
@@ -53,10 +51,10 @@ def scene(data):
 
 CSS = """<style>
 .stApp{background:radial-gradient(ellipse at 90% 0%,#163b49,transparent 52%),#080c15}
-.hs-v2{position:relative;isolation:isolate;overflow:hidden;border:1px solid #487387;border-radius:22px;background:#10263a;color:#f1f8ff;padding:clamp(20px,3vw,38px);box-shadow:0 10px 32px #0004}
-.hs-v2 h1{font-size:clamp(30px,4.4vw,54px)!important;line-height:1.08!important;color:#f1f8ff!important;margin:12px 0!important;padding:0!important;letter-spacing:-1.5px}
-.hs-v2 p{margin:8px 0!important;color:#dcebf6!important;line-height:1.6!important}
-.hs-v2 .intro{max-width:78ch}.hs-v2 .kicker{font-size:11px;letter-spacing:.16em;font-weight:800;color:#49e2cd}
+.hs-v2{position:relative;isolation:isolate;overflow:hidden;border:1px solid #487387;border-radius:22px;background:#10263a;color:#f1f8ff;padding:clamp(14px,2vw,26px);box-shadow:0 10px 32px #0004}
+.hs-v2 h1{font-size:clamp(28px,3.6vw,48px)!important;line-height:1.08!important;color:#f1f8ff!important;margin:4px 0!important;padding:0!important;letter-spacing:-1.5px}
+.hs-v2 p{margin:4px 0!important;color:#dcebf6!important;line-height:1.4!important}
+.hs-v2 .intro{max-width:78ch;font-size:.9rem}.hs-v2 .kicker{font-size:11px;letter-spacing:.16em;font-weight:800;color:#49e2cd}
 .hs-scene{position:absolute;inset:0;z-index:-3;overflow:hidden;pointer-events:none;background:linear-gradient(135deg,#163a58,#102238 60%,#153d50)}
 .hs-scene.sun{background:radial-gradient(ellipse at 85% 17%,#c88d3b 0%,#356781 30%,#15334f 65%,#101f31)}
 .hs-scene.night{background:linear-gradient(150deg,#091228,#244563)}
@@ -73,6 +71,7 @@ CSS = """<style>
 .hs-orb.moon{background:#e6efff;box-shadow:0 0 28px #c3d8ff99,0 0 85px #b6caff44;width:62px}
 @keyframes hsRotate2{to{transform:rotate(360deg)}}
 .hs-cloud2{position:absolute;width:58%;height:25%;border-radius:50%;background:radial-gradient(ellipse,#b4d0dc66,transparent 70%);filter:blur(12px);animation:hsCloud2 13s ease-in-out infinite alternate}
+.fog .hs-cloud2{width:85%;background:radial-gradient(ellipse,#c8dce494,transparent 72%)}
 .storm .hs-cloud2{background:radial-gradient(ellipse,#06101ed9,transparent 73%)}
 @keyframes hsCloud2{to{transform:translateX(17%) scale(1.12)}}
 .hs-particle2{position:absolute;display:block;animation-timing-function:linear;animation-iteration-count:infinite}
@@ -86,16 +85,26 @@ CSS = """<style>
 @keyframes hsTwinkle2{to{opacity:.2;transform:translateX(6px)}}
 .hs-bolt2{position:absolute;right:7%;top:4%;width:23%;height:59%;opacity:0;animation:hsBolt2 16s linear infinite;filter:drop-shadow(0 0 5px #b8c9ff)}
 @keyframes hsBolt2{0%,35%,41%,100%{opacity:0}37%{opacity:.55}39%{opacity:.15}}
-.hs-cycle2 .hs-scene{opacity:0;animation:hsCycle2 32s linear infinite;animation-delay:var(--delay)}
-@keyframes hsCycle2{0%,22%{opacity:1}25%,97%{opacity:0}100%{opacity:1}}
+.hs-cycle2 .hs-scene{--hs-scene-active:no;opacity:0;animation:hsCycle2 32s linear infinite;animation-delay:var(--delay)}
+/* Keep the existing crossfade, but park scene effects while fully hidden.
+   The bolt uses the shared cycle clock so its flash stays in the storm phase. */
+@keyframes hsCycle2{
+  0%,22%,100%{opacity:1;--hs-scene-active:yes}
+  25%,97%{opacity:0;--hs-scene-active:yes}
+  25.01%,96.99%{opacity:0;--hs-scene-active:no}
+}
+@container style(--hs-scene-active:no){
+  .hs-cycle2 .hs-scene :not(.hs-bolt2){animation-play-state:paused}
+}
 .hs-cycle2 .hs-bolt2{animation-duration:32s;animation-delay:0s;animation-name:hsCycleBolt2}
 @keyframes hsCycleBolt2{0%,56%,62%,100%{opacity:0}58%{opacity:.55}60%{opacity:.1}}
-.hs-metrics2{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;border:1px solid #65c2ce80;border-radius:14px;padding:15px 18px;margin-top:18px;background:#0b293ce8;box-shadow:inset 0 0 20px #36d7cf14,0 5px 18px #0003}
-.hs-metric2{flex:1 1 100px;min-width:0}.hs-metric2.place{flex:2 1 190px}.hs-metric2 strong{display:block;font-size:clamp(15px,1.6vw,22px);color:#f2faff;line-height:1.3}.hs-metric2 small{font-size:11px;color:#c5dce9}.hs-note2{font-size:11px!important;color:#c7dce9!important;overflow-wrap:anywhere}.hs-v2.still .hs-scene,.hs-v2.still .hs-scene *{animation:none!important}.hs-v2.still .hs-bolt2{display:none}
-@media(prefers-reduced-motion:reduce){.hs-v2 .hs-scene,.hs-v2 .hs-scene *{animation:none!important}.hs-v2 .hs-bolt2{display:none}.hs-cycle2 .hs-scene:first-child{opacity:1}.hs-cycle2 .hs-scene:not(:first-child){opacity:0}}
+.hs-metrics2{display:flex;flex-wrap:wrap;align-items:center;gap:7px 14px;border:1px solid #65c2ce80;border-radius:14px;padding:8px 10px;margin-top:8px;background:#0b293ce8;box-shadow:inset 0 0 20px #36d7cf14,0 5px 18px #0003}
+.hs-metric2{flex:1 1 78px;min-width:0}.hs-metric2.place{flex:2 1 165px}.hs-metric2 strong{display:block;font-size:clamp(14px,1.45vw,19px);color:#f2faff;line-height:1.3}.hs-metric2 small{font-size:11px;color:#c5dce9}.hs-note2{font-size:12px!important;color:#c7dce9!important;overflow-wrap:anywhere}.hs-v2.still .hs-scene,.hs-v2.still .hs-scene *{animation:none!important}.hs-v2.still .hs-bolt2{display:none}
+.hs-reduced-note{display:none}
+@media(prefers-reduced-motion:reduce){.hs-v2:not(.still) .hs-motion-note{display:none}.hs-v2:not(.still) .hs-reduced-note{display:inline}.hs-v2 .hs-scene,.hs-v2 .hs-scene *{animation:none!important}.hs-v2 .hs-bolt2{display:none}.hs-cycle2 .hs-scene:first-child{opacity:1}.hs-cycle2 .hs-scene:not(:first-child){opacity:0}}
 </style>"""
 
-def layer(name,delay=None,wind=False):
+def layer(name,delay=None,wind=False,static=False):
     rng=random.Random(42); parts=[]
     if name in ('sun','night'):
         parts.append('<div class="hs-orb'+(' moon' if name=='night' else '')+'">'+('<div class="hs-rays"></div>' if name=='sun' else '')+'</div>')
@@ -103,6 +112,8 @@ def layer(name,delay=None,wind=False):
         parts.append(f'<div class="hs-cloud2" style="top:{i*15-8}%;left:{rng.randint(15,70)}%;animation-delay:-{i*2}s"></div>')
     parts.extend(['<div class="hs-terrain back"></div>','<div class="hs-terrain"></div>'])
     for kind,count in ([('drop',155 if name=='storm' else 110)] if name in ('rain','storm') else [('flake',85)] if name=='snow' else [('star',50)] if name=='night' else [] ) + ([('flow',24)] if wind or name in ('wind','storm') else []):
+        if static and kind!='star':
+            continue
         for i in range(count):
             x=rng.uniform(0,125); y=rng.uniform(0,100); a=rng.uniform(.28,.8)
             if kind=='drop': style=f'left:{x:.2f}%;height:{rng.uniform(18,45):.1f}px;opacity:{a:.2f};animation-duration:{rng.uniform(.6,1.4):.2f}s;animation-delay:-{rng.uniform(0,1.4):.2f}s'
@@ -121,18 +132,40 @@ def render_header(enabled, mode="Live Model Weather", lat=0., lon=0., location="
     data=None if national else current_weather(lat,lon)
     valid=fresh(data)
     actual=scene(data)
-    layers=layer('neutral') if static and cycle else ''.join(layer(n,-((32-i*8)%32)) for i,n in enumerate(('rain','snow','storm','wind'))) if cycle else layer(actual,wind=valid and isinstance(data.get('wind_speed_10m'),(int,float)) and data['wind_speed_10m']>=25)
-    if national: info='<div class="hs-metrics2"><div class="hs-metric2 place"><strong>United States · broad region</strong><small>Select a state or territory to display its reference-point weather.</small></div></div>'; timestamp='Illustrative national atmospheric cycle — not a national weather observation.' if not static else 'Static national background.'
+    wind=data.get('wind_speed_10m') if valid else None
+    windy=isinstance(wind,(int,float)) and math.isfinite(wind) and wind>=25
+    if cycle and not static:
+        layers=''.join(layer(name,-((32-i*8)%32)) for i,name in enumerate(('rain','snow','storm','wind')))
+    else:
+        layers=layer('neutral' if static and cycle else actual, wind=windy and not static, static=static)
+    if national:
+        info='<div class="hs-metrics2"><div class="hs-metric2 place"><strong>United States · broad region</strong><small>Select a state or territory to display its reference-point weather.</small></div></div>'
+        timestamp='Static national background.' if static else (
+            '<span class="hs-motion-note">Illustrative national atmospheric cycle.</span>'
+            '<span class="hs-reduced-note">Static national background (reduced motion).</span>'
+            ' No national weather observation.'
+        )
     elif valid:
         condition=CODES[int(data['weather_code'])]
         vals=[(html.escape(location),f'{lat:.2f}°, {lon:.2f}°'),(value(data,'temperature_2m','°C'),condition),(value(data,'wind_speed_10m','km/h'),'Wind'),(value(data,'wind_gusts_10m','km/h'),'Gusts'),(value(data,'relative_humidity_2m','%'),'Humidity'),(value(data,'pressure_msl','hPa'),'Pressure')]
         info='<div class="hs-metrics2">'+''.join(f'<div class="hs-metric2{" place" if i==0 else ""}"><strong>{v}</strong><small>{label}</small></div>' for i,(v,label) in enumerate(vals))+'</div>'
         timestamp='Open-Meteo · model-derived reference-point conditions, not station observations · Valid '+html.escape(data['time'])+' UTC · Retrieved '+html.escape(data['retrieved'])+' UTC'
-        timestamp+= ' · Illustrative cycle (not current conditions).' if cycle and not static else ' · Motion illustrates weather type, not physical storm movement.'
+        motion_note='Illustrative atmospheric cycle.' if cycle else 'Illustrative weather motion.'
+        if static:
+            motion_note='Static background.'
+        timestamp+= f'<span class="hs-motion-note"> · {motion_note}</span>'
+        if not static:
+            timestamp+=' <span class="hs-reduced-note">· Static background (reduced motion).</span>'
     else:
-        info='<div class="hs-metrics2">Current model weather unavailable or stale. No simulated values substituted.</div>'; timestamp='Open-Meteo · '+('Illustrative cycle only.' if cycle and not static else 'No current weather classification available.')
+        info='<div class="hs-metrics2">Current model weather unavailable or stale. No simulated values substituted.</div>'
+        timestamp='Open-Meteo · No current weather classification available.'
+        if static:
+            timestamp+=' · Static background.'
+        elif cycle:
+            timestamp+=' <span class="hs-motion-note">· Illustrative cycle only.</span>'
+            timestamp+=' <span class="hs-reduced-note">· Static background (reduced motion).</span>'
     klass='hs-v2'+(' hs-cycle2' if cycle and not static else '')+(' still' if static else '')
-    content='<div class="kicker">EARTH SYSTEMS / DATA INTELLIGENCE / USA</div><h1>HazardScope USA</h1><p><strong>Natural hazard research observatory</strong></p><p class="intro">Explore recorded earthquakes, official warnings, disaster declarations, atmospheric model fields and historical machine-learning diagnostics. Each source has a distinct definition, geographic scope and refresh cadence.</p><p>Observed records · Derived analysis · Model estimates</p>'
+    content='<div class="kicker">EARTH SYSTEMS / DATA INTELLIGENCE / USA</div><h1>HazardScope USA</h1><p><strong>Natural hazard research observatory</strong></p><p class="intro">Explore earthquake records, official warnings, disaster declarations, model weather and historical machine-learning diagnostics.</p>'
     st.markdown(CSS+f'<section class="{klass}">'+layers+'<div class="hs-shade2" aria-hidden="true"></div>'+content+info+'<p class="hs-note2">'+timestamp+'</p></section>',unsafe_allow_html=True)
 
 @st.fragment(run_every='5m')

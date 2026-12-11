@@ -290,7 +290,7 @@ def render_section(quakes, region_code, query_key=None, source_meta=None):
             # A local secrets.toml does not exist on every developer machine.
             pass
         st.caption('Official Census geography and population are loaded automatically as needed. No Census login or API key is required from visitors.')
-        refresh = st.button('Retry / load official Census geography', key='geo_load',
+        refresh = st.button('Load or retry Census data', key='geo_load',
                             help='Use the server-side Census API key to obtain official population and boundary files.')
         boundary_cached = (DATA_DIR / 'cb_2024_us_state_500k.zip').is_file()
         population_cached = (DATA_DIR / 'acs1_2024_state_population.json').is_file()
@@ -363,7 +363,7 @@ def render_section(quakes, region_code, query_key=None, source_meta=None):
             st.markdown('**Spatial join:** USGS (lon, lat, WGS84) → 2024 Census state-equivalent polygon using covers(point). **Attribute join:** 2-character state GEOID/FIPS → 2024 ACS 1-year B01003_001E total population. Identifiers remain text to preserve leading zeroes. Missing population is not treated as zero.')
             table = stats[['state','abbr','fips','events','population','rate_million','population_join','coverage']].sort_values('state')
             st.dataframe(table, hide_index=True, width='stretch', placeholder='Unavailable')
-            st.download_button('Download spatial + attribute join CSV', stats.drop(columns=['in_query_footprint']).to_csv(index=False).encode(), 'hazardscope_state_seismic_rates.csv', 'text/csv', key='geo_export')
+            st.download_button('Download Census join CSV', stats.drop(columns=['in_query_footprint']).to_csv(index=False).encode(), 'hazardscope_state_seismic_rates.csv', 'text/csv', key='geo_export')
             if unmatched:
                 st.dataframe(points.loc[points['fips'].isna(), ['id','lat','lon','place','spatial_join_status']].head(200), hide_index=True, width='stretch')
             st.caption(f'Official boundary ZIP: {BOUNDARY_URL} · Population API: {POPULATION_URL}')

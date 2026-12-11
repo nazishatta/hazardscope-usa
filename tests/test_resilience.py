@@ -207,7 +207,7 @@ def ui(api, monkeypatch):
 
 BUTTONS = {'comparison': 'Compare trained models', 'legacy': 'Analyze with FastAPI',
            'activation': 'Trace trained network', 'surface': 'Generate response surface'}
-DOWNLOADS = {'comparison': 'Download live comparison', 'legacy': 'Download prediction + interpretation (JSON)',
+DOWNLOADS = {'comparison': 'Download live comparison', 'legacy': 'Download result + context (JSON)',
              'activation': 'Download activation trace', 'surface': 'Download grid (JSON)'}
 
 
