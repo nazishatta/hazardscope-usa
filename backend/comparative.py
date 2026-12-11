@@ -77,13 +77,22 @@ def models():
     b,a=ready()
     return {'status':'ready','reference_region':'california_bbox','isolation_forest':b['metadata'],'autoencoder':{'model_version':a['model_version'],'architecture':a['architecture'],'threshold':a['threshold'],'primary_seed':42,'fit_period':'2018–2021','reference_period':'2018–2022'},'pca':'Historical comparison only','caution':CAUTION}
 
+def scope_warnings(magnitude: float, depth_km: float) -> list[str]:
+    warnings = []
+    if magnitude < 3.0:
+        warnings.append('Magnitude below catalog selection minimum of 3.0.')
+    if depth_km < 0:
+        warnings.append('Negative depth is clipped to zero before model feature transformation.')
+    return warnings
+
+
 @app.post('/predict/compare')
 def compare(event:EarthquakeRequest):
     b,a=ready()
     x=transform_features([event.magnitude],[event.depth_km])
     s,l,r,e=neural(a,x)
     score=float(s[0]); threshold=float(a['threshold'])
-    return {'isolation_forest':score_one(event,b),'autoencoder':{'model_version':a['model_version'],'anomaly_score':score,'reference_score_percentile':round(100*float(np.searchsorted(a['development_scores_sorted'],score,side='right'))/len(a['development_scores_sorted']),2),'classification':'unusual_in_reference' if score>=threshold else 'within_reference_range','threshold':threshold,'latent_1':float(l[0,0]),'reconstructed_magnitude':float(r[0,0]),'reconstructed_log_depth':float(r[0,1]),'standardized_squared_errors':e[0].tolist()},'scope_warnings':(['Magnitude below catalog selection minimum of 3.0.'] if event.magnitude<3 else [])+(['Negative depth is clipped to zero for scoring.'] if event.depth_km<0 else []),'caution':CAUTION}
+    return {'isolation_forest':score_one(event,b),'autoencoder':{'model_version':a['model_version'],'anomaly_score':score,'reference_score_percentile':round(100*float(np.searchsorted(a['development_scores_sorted'],score,side='right'))/len(a['development_scores_sorted']),2),'classification':'unusual_in_reference' if score>=threshold else 'within_reference_range','threshold':threshold,'latent_1':float(l[0,0]),'reconstructed_magnitude':float(r[0,0]),'reconstructed_log_depth':float(r[0,1]),'standardized_squared_errors':e[0].tolist()},'scope_warnings':scope_warnings(event.magnitude, event.depth_km),'caution':CAUTION}
 
 class SurfaceRequest(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
@@ -105,7 +114,7 @@ def surface(q:SurfaceRequest):
     m,d=np.meshgrid(mag,depth)
     x=transform_features(m.ravel(),d.ravel())
     s=-b['model'].score_samples(b['scaler'].transform(x)); ae,*_=neural(a,x)
-    return {'magnitude':mag.tolist(),'depth_km':depth.tolist(),'shape':[q.resolution,q.resolution],'ordering':'depth rows, magnitude columns; flattened row-major','isolation_forest':describe(s,b['reference_scores_sorted'],b['metadata']['threshold']),'autoencoder':describe(ae,a['development_scores_sorted'],a['threshold']),'caution':CAUTION+' Grid points are hypothetical inputs, not observed events.'}
+    return {'magnitude':mag.tolist(),'depth_km':depth.tolist(),'shape':[q.resolution,q.resolution],'ordering':'depth rows, magnitude columns; flattened row-major','isolation_forest':describe(s,b['reference_scores_sorted'],b['metadata']['threshold']),'autoencoder':describe(ae,a['development_scores_sorted'],a['threshold']),'scope_warnings':scope_warnings(q.magnitude_min, q.depth_min),'caution':CAUTION+' Grid points are hypothetical inputs, not observed events.'}
 
 
 @app.post('/predict/activations')
@@ -126,7 +135,7 @@ def activations(event: EarthquakeRequest):
             'weights':[w[k+'.weight'].tolist() for k in keys],
             'biases':[w[k+'.bias'].tolist() for k in keys],
             'score':float(score[0]),'reconstruction':reconstruction[0].tolist(),
-            'errors':errors[0].tolist(),'caution':CAUTION}
+            'errors':errors[0].tolist(),'scope_warnings':scope_warnings(event.magnitude, event.depth_km),'caution':CAUTION}
 
 
 @app.get('/ready')

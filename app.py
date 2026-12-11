@@ -364,7 +364,7 @@ with t4:
 from src.tsunami_history import render_section as render_historical_tsunami
 
 with t1:
-    workspace_header('01', 'Disaster history', 'Historical administrative declarations; not measured physical hazard intensity.')
+    workspace_header('01', 'Disaster history', 'Explore historical hurricane tracks, tsunami source events, wildfire perimeters, river discharge records, and FEMA administrative declarations. Declaration counts describe administrative actions and do not measure physical hazard intensity.')
     # HAZARDSCOPE_HISTORY_FIVE_BUTTON_AUTOPLAY_V3
     from src.disaster_history_intelligence import render_history_center
     render_history_center(region_choice, tuple(bounds_for(region_choice)) if region_choice != "US" else None, state_name(region_choice) if region_choice != "US" else "United States")
@@ -444,7 +444,7 @@ with t6:
 | NWS Alerts | Active official alerts by area | Active alerts are not observed events; coverage varies |
 | FEMA OpenFEMA v2 | Most recent 1,000 declaration-area rows since selected year | National sampling may be incomplete; repeat disaster numbers are deduplicated |
 | Open-Meteo | Current model estimates & hourly forecasts; multi-point wind grid | Model samples are not continuous live sensor streaming |
-| NOAA NCEI | External historical tsunami research reference | Historical dataset is not downloaded by this build |
+| NOAA/NCEI | Historical tsunami source events from the official NOAA GIS service, cached for 24 hours | Historical source records are separate from active emergency warnings |
 ''')
     for key in ['quakes','alerts','fema','weather','wind']:
         with st.expander(key.upper()+' · request provenance'):
