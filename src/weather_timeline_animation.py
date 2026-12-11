@@ -22,7 +22,9 @@ def weather_timeline_html(frame, metric: str, region_label: str = "selected regi
     if frame is None or not {'time', metric}.issubset(frame.columns):
         return '<p style="color:#ccd9e5">No valid hourly forecast data available.</p>'
     data = frame[['time', metric]].copy()
-    data['time'] = pd.to_datetime(data.time, errors='coerce', utc=True)
+    if not isinstance(data['time'].dtype, pd.DatetimeTZDtype):
+        return '<p style="color:#ccd9e5">Forecast timestamps are missing a time zone.</p>'
+    data['time'] = data['time'].dt.tz_convert('UTC')
     data[metric] = pd.to_numeric(data[metric], errors='coerce')
     data = data.dropna().sort_values('time').drop_duplicates('time')
     data = data[data[metric].apply(math.isfinite)]

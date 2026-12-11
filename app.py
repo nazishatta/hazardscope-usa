@@ -16,7 +16,7 @@ from src.visuals import (earthquake_map,density_fig,timeline_fig,depth_fig,wind_
 from src.seismic_animation import seismic_animation_html
 from src.seismic_geography import render_section as render_seismic_geography
 import streamlit.components.v1 as seismic_components
-from src.alert_intelligence import render_alerts as render_nws_intelligence
+from src.alert_intelligence import render_alerts as render_nws_intelligence, render_tsunami_resources
 
 st.set_page_config(page_title='HazardScope USA · Natural Hazard Intelligence',page_icon='🌪️',layout='wide',initial_sidebar_state='expanded')
 st.markdown('''<style>
@@ -54,7 +54,7 @@ def cache_alerts(state):return nws_alerts(state)
 @st.cache_data(ttl=900,show_spinner=False)
 def cache_fema(state,year):return fema_declarations(state,year)
 @st.cache_data(ttl=300,show_spinner=False)
-def cache_weather(lat,lon,days):return weather_point(lat,lon,days)
+def cache_utc_weather(lat,lon,days):return weather_point(lat,lon,days)
 @st.cache_data(ttl=900,show_spinner=False)
 def cache_wind(bounds,rows,cols):return wind_grid(bounds,rows,cols)
 
@@ -99,7 +99,11 @@ refresh_minutes = st.sidebar.select_slider('Refresh interval (minutes)', options
 st.sidebar.caption('Manual Fetch remains available. Animated wind paths illustrate a sampled field; wind-grid sampling is manual to avoid excessive API requests.')
 st.sidebar.markdown('**Data acquisition**')
 fetch_quakes=st.sidebar.button('↻ Fetch USGS earthquakes',width='stretch',type='primary')
-fetch_alerts=st.sidebar.button('↻ Fetch active NWS warnings',width='stretch')
+def request_nws_fetch():
+    st.session_state['nws_fetch_requested'] = True
+
+
+st.sidebar.button('↻ Fetch active NWS warnings',width='stretch',on_click=request_nws_fetch)
 selected_center=center_for(region_choice)
 forecast_days=st.sidebar.slider('Point forecast duration (days)',1,7,3)
 fetch_weather=st.sidebar.button('↻ Fetch wind, pressure & weather',width='stretch')
@@ -110,28 +114,40 @@ st.sidebar.caption('Data requests occur on Fetch, optional live polling, or when
 bounds=bounds_for(region_choice)
 quake_key=(days,mag,depth,tuple(bounds))
 alert_key=region_choice
-weather_key=(round(selected_center[0],3),round(selected_center[1],3),forecast_days)
+weather_query=(round(selected_center[0],3),round(selected_center[1],3),forecast_days)
+weather_key=(*weather_query,'UTC')
 fema_key=(region_choice,fema_year)
 
 
 def do_fetch(source,key,callback):
-    with st.spinner('Fetching and validating '+source+'…'):
+    message = 'Fetching active NWS alerts…' if source == 'alerts' else f'Fetching and validating {source}…'
+    with st.spinner(message):
         try:
             data,meta=callback()
         except (DataSourceError,ValueError,KeyError) as exc:
-            st.error(f'{source}: {exc}. Earlier successful data, if any, remain available.')
+            if source == 'alerts':
+                st.session_state['nws_failed_region'] = key
+                if st.session_state.get('key_alerts') == key:
+                    st.session_state['key_alerts'] = None
+            else:
+                st.error(f'{source}: {exc}. Earlier successful data, if any, remain available.')
             return
+    if source == 'alerts':
+        st.session_state.pop('nws_failed_region',None)
     st.session_state['data_'+source]=data
     st.session_state['meta_'+source]=meta
     st.session_state['key_'+source]=key
     st.toast(f'{source.upper()} request complete',icon='✅')
 
 if fetch_quakes:do_fetch('quakes',quake_key,lambda:cache_quakes(days,mag,depth,tuple(bounds)))
-if fetch_alerts:do_fetch('alerts',alert_key,lambda:cache_alerts(region_choice))
+if st.session_state.get('nws_failed_region') != alert_key:
+    st.session_state.pop('nws_failed_region',None)
+if st.session_state.pop('nws_fetch_requested',False):
+    do_fetch('alerts',alert_key,lambda:cache_alerts(region_choice))
 if fetch_fema:do_fetch('fema',fema_key,lambda:cache_fema(region_choice,fema_year))
 if fetch_weather:
     def weather_call():
-        cur,hour,meta=cache_weather(*weather_key)
+        cur,hour,meta=cache_utc_weather(*weather_query)
         return (cur,hour),meta
     do_fetch('weather',weather_key,weather_call)
 
@@ -161,11 +177,11 @@ def live_refresh_heartbeat():
         # Clear source caches when polling to obtain a genuine new response.
         cache_quakes.clear()
         cache_alerts.clear()
-        cache_weather.clear()
+        cache_utc_weather.clear()
         do_fetch('quakes', quake_key, lambda: cache_quakes(days, mag, depth, tuple(bounds)))
         do_fetch('alerts', alert_key, lambda: cache_alerts(region_choice))
         def refreshed_weather():
-            current, hourly, metadata = cache_weather(*weather_key)
+            current, hourly, metadata = cache_utc_weather(*weather_query)
             return (current, hourly), metadata
         do_fetch('weather', weather_key, refreshed_weather)
         st.session_state['auto_refresh_utc'] = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
@@ -199,11 +215,16 @@ def current_data(source, key):
     return st.session_state.get('data_'+source) if st.session_state.get('key_'+source)==key else None
 
 def query_status(source, key):
+    if source == 'alerts' and st.session_state.get('nws_failed_region') == key:
+        return 'Fetch failed'
     if st.session_state.get('data_'+source) is None:
         return 'Not fetched'
     return 'Fetched snapshot' if st.session_state.get('key_'+source)==key else 'Stale — hidden'
 
-alerts_current=current_data('alerts',alert_key)
+nws_failed = st.session_state.get('nws_failed_region') == alert_key
+if nws_failed:
+    st.error('The NWS alert request failed. Active alerts are unavailable for this region. Try fetching again.')
+alerts_current=None if nws_failed else current_data('alerts',alert_key)
 fema_current=current_data('fema',fema_key)
 weather_current=current_data('weather',weather_key)
 
@@ -346,20 +367,19 @@ with t2:
 with t4:
     workspace_header('04', 'Official alerts and tsunami intelligence', 'Official alert records and tsunami context; consult the issuing agency.')
     # HAZARDSCOPE_NWS_INTELLIGENCE_V1: only Tab 03 modified.
-    current_alerts=alerts
-    if current_alerts is not None and st.session_state.get('key_alerts') != alert_key:
+    if alerts is not None and st.session_state.get('key_alerts') not in (None, alert_key):
         st.warning('NWS region changed since the last fetch. Fetch NWS warnings again to display alerts for the selected jurisdiction.')
-        current_alerts=None
     # HAZARDSCOPE_NWS_BUTTON_TSUNAMI_T4_V1: no stale NWS data or blue empty-state notice.
-    if current_alerts is None:
+    if alerts_current is None:
         st.subheader('Active Weather & Tsunami Intelligence')
-        nlg.panel('No matching NWS snapshot is available.',f'Region {region_choice}.','Fetch matching official alerts. Missing data are not a guarantee of safety.')
+        if not nws_failed:
+            nlg.panel('No matching NWS snapshot is available.',f'Region {region_choice}.','Fetch matching official alerts. Missing data are not a guarantee of safety.')
         st.write('Explore official NWS alerts, warning areas, severity, urgency and expiry for your selected region.')
-        if st.button('📡 Fetch Active Weather Alerts · NWS', key='haz_nws_fetch_main', type='primary', use_container_width=True):
-            do_fetch('alerts', alert_key, lambda: cache_alerts(region_choice))
-            st.rerun()
+        st.button('📡 Fetch Active Weather Alerts · NWS', key='haz_nws_fetch_main', type='primary',
+                  width='stretch', on_click=request_nws_fetch)
     else:
-        render_nws_intelligence(current_alerts, st.session_state.get('meta_alerts'), region_choice)
+        render_nws_intelligence(alerts_current, st.session_state.get('meta_alerts'), region_choice)
+    render_tsunami_resources()
 
 from src.tsunami_history import render_section as render_historical_tsunami
 
@@ -394,9 +414,12 @@ with t5:
         weather_labels={'wind_speed_10m':'10 m wind speed (km/h)','pressure_msl':'Sea-level pressure (hPa)','temperature_2m':'Air temperature (°C)','wind_gusts_10m':'10 m wind gusts (km/h)','precipitation':'Precipitation (mm)'}
         metric=st.selectbox('Weather time-series metric', list(weather_labels), format_func=weather_labels.get)
         nlg.forecast(hour,metric,weather_labels[metric],forecast_days)
-        f=px.line(hour,x='time',y=metric,markers=False,template='plotly_dark',title='Hourly weather-model forecast at the approximate regional center')
+        f=px.line(hour,x='time',y=metric,markers=False,template='plotly_dark',
+                  labels={'time':'Forecast time (UTC)',metric:weather_labels[metric]},
+                  title='Hourly weather-model forecast at the approximate regional center')
         f.update_traces(line_color='#42e5b7',line_width=3)
         f.update_layout(paper_bgcolor=BG,plot_bgcolor=BG,height=380)
+        st.plotly_chart(f,width='stretch')
         # HAZARDSCOPE_CROSS_SOURCE_WEATHER_AUTOPLAY_V1
         from src.weather_timeline_animation import weather_timeline_html
         components.html(weather_timeline_html(hour, metric), height=680, scrolling=False)
@@ -406,7 +429,7 @@ with t5:
         if st.button('🌤 Fetch Weather Data & Show Time Series', key='haz_cross_fetch_weather',
                      type='primary', width='stretch'):
             def _cross_source_weather():
-                current, hourly, metadata = cache_weather(*weather_key)
+                current, hourly, metadata = cache_utc_weather(*weather_query)
                 return (current, hourly), metadata
             do_fetch('weather', weather_key, _cross_source_weather)
             if (st.session_state.get('data_weather') is not None
@@ -414,11 +437,13 @@ with t5:
                 st.rerun()
         st.caption('Fetches official Open-Meteo model weather for the currently selected region and forecast duration. Not a sensor observation.')
     st.markdown('#### Responsible interpretation')
+    def toggle_interpretation_guide():
+        key = 'haz_cross_interpretation_visible'
+        st.session_state[key] = not st.session_state.get(key, False)
+
     guide_visible = bool(st.session_state.get('haz_cross_interpretation_visible', False))
-    if st.button('📖 Hide Interpretation Guide' if guide_visible else '📖 Show Interpretation Guide',
-                 key='haz_cross_interpretation_button', width='stretch'):
-        guide_visible = not guide_visible
-        st.session_state['haz_cross_interpretation_visible'] = guide_visible
+    st.button('📖 Hide Interpretation Guide' if guide_visible else '📖 Show Interpretation Guide',
+              key='haz_cross_interpretation_button', width='stretch', on_click=toggle_interpretation_guide)
     if guide_visible:
         st.markdown('''**How to compare these sources responsibly**
 
