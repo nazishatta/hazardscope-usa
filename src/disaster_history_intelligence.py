@@ -372,5 +372,5 @@ def render_history_center(region="US", bbox=None, region_name=None):
         import pandas as pd
         df=pd.DataFrame([{k:v for k,v in item.items() if k!='path'} for item in events])
         st.dataframe(df,hide_index=True,use_container_width=True)
-        st.download_button('Download selected historical records CSV',df.to_csv(index=False).encode(),'hazardscope_'+selected+'_historical.csv','text/csv')
+        st.download_button('Download selected records CSV',df.to_csv(index=False).encode(),'hazardscope_'+selected+'_historical.csv','text/csv')
     st.link_button('Official source documentation',URLS[selected])

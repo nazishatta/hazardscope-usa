@@ -121,7 +121,7 @@ def show_prediction(result: dict, latency_ms: float, received_utc: str):
     blob = {"status": "DERIVED_API_INFERENCE", "analyzed_at_utc": received_utc,
             "round_trip_ms": round(latency_ms), "prediction": result,
             "interpretation": "No risk probability, forecasting, or verified event provenance"}
-    st.download_button("Download prediction + interpretation (JSON)",
+    st.download_button("Download result + context (JSON)",
                        json.dumps(blob, indent=2).encode("utf-8"),
                        file_name="hazardscope_prediction_v02.json", mime="application/json")
 
@@ -320,7 +320,7 @@ def render_section():
                     link_cfg = {"source_url": st.column_config.LinkColumn("Original USGS record", display_text="View original data")} if "source_url" in shown else {}
                     st.dataframe(shown[wanted], hide_index=True, use_container_width=True, column_config=link_cfg)
                     st.caption("SOURCE URLs come from the downloaded historical snapshot, not a new USGS verification. IDs and event types must be rechecked for any scientific publication.")
-                    st.download_button("Download historical derived scores (CSV)", diag.to_csv(index=False).encode("utf-8"),
+                    st.download_button("Download derived scores (CSV)", diag.to_csv(index=False).encode("utf-8"),
                                        file_name="hazardscope_v02_derived_historical_scores.csv", mime="text/csv")
 
     with methods:

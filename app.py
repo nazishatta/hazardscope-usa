@@ -24,6 +24,16 @@ st.markdown('''<style>
 [data-testid="stSidebar"]{background:linear-gradient(165deg,#142335,#101828 65%);border-right:1px solid #2a3c50}
 [data-testid="stMetric"]{background:linear-gradient(145deg,#192b40,#111d2e);border:1px solid #344960;border-radius:14px;padding:16px 18px;height:100%}
 [data-testid="stMetricLabel"]{color:#c5d5e8}
+.stMainBlockContainer{padding-top:4.5rem}
+.st-key-headline_metrics{container-type:inline-size}
+.st-key-headline_metrics [data-testid="stMetric"]{padding:8px 10px}
+.st-key-headline_metrics [data-testid="stMetricLabel"]{min-height:0}
+.st-key-headline_metrics [data-testid="stMetricLabel"] p{white-space:normal;overflow-wrap:anywhere}
+.st-key-headline_metrics [data-testid="stMetricValue"]{font-size:clamp(1rem,5cqi,1.75rem)}
+@container (max-width: 560px){
+  .st-key-headline_metrics [data-testid="stHorizontalBlock"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+  .st-key-headline_metrics [data-testid="stColumn"]{width:100%;min-width:0}
+}
 .stButton>button[kind="primary"]{background:#34e3c0;color:#06141b;border-radius:9px;font-weight:700;border:1px solid #34e3c0}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #e9bc72!important;outline-offset:3px}
 h1,h2,h3{letter-spacing:-.025em;line-height:1.2}
@@ -72,7 +82,7 @@ region_choice=st.sidebar.selectbox('State / region',['US']+STATE_CODES,
 # Shortcut is a deliberate USGS Fetch action if no matching records are loaded.
 st.sidebar.markdown('**Spatial analysis · Quick access**')
 dbscan_shortcut_clicked = st.sidebar.button(
-    '🧭 Jump to DBSCAN Clustering', key='haz_dbscan_jump', width='stretch',
+    '🧭 Open DBSCAN', key='haz_dbscan_jump', width='stretch',
     help='Open Tab 03 with the actual DBSCAN cluster map first; fetch USGS data for these controls if needed.'
 )
 if dbscan_shortcut_clicked:
@@ -106,7 +116,7 @@ def request_nws_fetch():
 st.sidebar.button('↻ Fetch active NWS warnings',width='stretch',on_click=request_nws_fetch)
 selected_center=center_for(region_choice)
 forecast_days=st.sidebar.slider('Point forecast duration (days)',1,7,3)
-fetch_weather=st.sidebar.button('↻ Fetch wind, pressure & weather',width='stretch')
+fetch_weather=st.sidebar.button('↻ Fetch point weather',width='stretch')
 fema_year=st.sidebar.slider('FEMA declarations since year',2015,2026,2023)
 fetch_fema=st.sidebar.button('↻ Fetch FEMA history',width='stretch')
 st.sidebar.caption('Data requests occur on Fetch, optional live polling, or when a workspace needs reference data. Results may be cached.')
@@ -232,11 +242,12 @@ q_count=len(quakes) if quakes is not None else None
 a_count=len(alerts_current) if alerts_current is not None else None
 f_count=(fema_current['disaster_id'].nunique() if fema_current is not None else None)
 w_speed=(weather_current[0].get('wind_speed_10m') if weather_current else None)
-c1,c2,c3,c4=st.columns(4)
-c1.metric('Recorded earthquakes',f'{q_count:,}' if q_count is not None else '—')
-c2.metric('NWS alerts at fetch',f'{a_count:,}' if a_count is not None else '—')
-c3.metric('Distinct FEMA disasters',f'{f_count:,}' if f_count is not None else '—')
-c4.metric('Model wind at center',f'{w_speed} km/h' if w_speed is not None else '—')
+with st.container(key='headline_metrics'):
+    c1,c2,c3,c4=st.columns(4)
+    c1.metric('Recorded earthquakes',f'{q_count:,}' if q_count is not None else '—')
+    c2.metric('NWS alerts at fetch',f'{a_count:,}' if a_count is not None else '—')
+    c3.metric('Distinct FEMA disasters',f'{f_count:,}' if f_count is not None else '—')
+    c4.metric('Model wind at center',f'{w_speed} km/h' if w_speed is not None else '—')
 
 for src,key in [('quakes',quake_key),('alerts',alert_key),('fema',fema_key),('weather',weather_key)]:
     if st.session_state['data_'+src] is not None and st.session_state['key_'+src]!=key:
@@ -258,8 +269,8 @@ with t3:
             from src.quake_bonus import render_dbscan
             render_dbscan(quakes, region_choice, bool((st.session_state.get('meta_quakes') or {}).get('truncated')))
         else:
-            st.warning('No matching USGS earthquakes are loaded. Use Fetch Recent Earthquakes below or the sidebar Fetch button, then return to this section.')
-        if st.button('↩ Return to standard Earthquakes layout', key='haz_dbscan_focus_off'):
+            st.warning('No matching USGS earthquakes are loaded. Use the USGS fetch button below or the sidebar Fetch button, then return to this section.')
+        if st.button('↩ Standard earthquake view', key='haz_dbscan_focus_off'):
             st.session_state['haz_dbscan_focus'] = False
             st.rerun()
         st.divider()
@@ -269,7 +280,7 @@ with t3:
         st.warning(
             f'**New region or filters selected:** {state_name(region_choice) if region_choice != "US" else "United States"}. '
             'The previously fetched earthquakes have been hidden to prevent incorrect counts. '
-            'Click **Fetch Recent Earthquakes · USGS** below (or the sidebar Fetch button) '
+            'Click **🌎 Fetch USGS earthquakes** below (or the sidebar Fetch button) '
             'to load observations for these settings.', icon='⚠️'
         )
 
@@ -277,7 +288,7 @@ with t3:
     if quakes is None:
         st.markdown('#### Explore Recent Earthquake Activity')
         st.write('Load real USGS earthquake records for the selected region, time window, magnitude, and depth. Your filters on the left determine which events are shown.')
-        if st.button('🌎 Fetch Recent Earthquakes · USGS', type='primary', width='stretch', key='fetch_earthquakes_main'):
+        if st.button('🌎 Fetch USGS earthquakes', type='primary', width='stretch', key='fetch_earthquakes_main'):
             do_fetch('quakes', quake_key, lambda: cache_quakes(days, mag, depth, tuple(bounds)))
             if st.session_state.get('data_quakes') is not None and st.session_state.get('key_quakes') == quake_key:
                 st.rerun()
@@ -317,7 +328,7 @@ with t3:
             st.warning('The event query hit its configured 2,500-event cap; counts and density may be incomplete. Raise magnitude or shorten the time window.')
         with st.expander('Inspect earthquake records'):
             st.dataframe(quakes.sort_values('time',ascending=False),width='stretch',hide_index=True)
-            st.download_button('Download fetched USGS events CSV',quakes.to_csv(index=False).encode('utf-8'),'usgs_events.csv','text/csv')
+            st.download_button('Download USGS events CSV',quakes.to_csv(index=False).encode('utf-8'),'usgs_events.csv','text/csv')
 
 with t2:
     workspace_header('02', 'Atmospheric intelligence', 'Sampled model winds, spatial fields and illustrative particle motion.')
@@ -331,7 +342,7 @@ with t2:
     if region_choice=='US':regional_bounds=(25,49,-124,-67)
     rows,cols=(10,16) if quality.startswith('Detailed') else (8,13)
     wind_key=(region_choice,tuple(regional_bounds),rows,cols)
-    if st.button('🌬 Fetch live-model wind field and create animation',type='primary'):
+    if st.button('🌬 Fetch & animate model winds',type='primary'):
         do_fetch('wind',wind_key,lambda:cache_wind(tuple(regional_bounds),rows,cols))
         wind=st.session_state['data_wind']
     if wind is None:
@@ -375,7 +386,7 @@ with t4:
         if not nws_failed:
             nlg.panel('No matching NWS snapshot is available.',f'Region {region_choice}.','Fetch matching official alerts. Missing data are not a guarantee of safety.')
         st.write('Explore official NWS alerts, warning areas, severity, urgency and expiry for your selected region.')
-        st.button('📡 Fetch Active Weather Alerts · NWS', key='haz_nws_fetch_main', type='primary',
+        st.button('📡 Fetch active NWS alerts', key='haz_nws_fetch_main', type='primary',
                   width='stretch', on_click=request_nws_fetch)
     else:
         render_nws_intelligence(alerts_current, st.session_state.get('meta_alerts'), region_choice)
@@ -403,7 +414,7 @@ with t5:
     # HAZARDSCOPE_WEATHER_DYNAMIC_INSIGHTS_V2
     cross_weather = weather if st.session_state.get("key_weather") == weather_key else None
     if weather is not None and cross_weather is None:
-        st.caption("Weather query settings changed. Fetch Weather Data again to get the forecast for the new region or duration; previous values are hidden.")
+        st.caption("Weather query settings changed. Fetch the point forecast again to get the forecast for the new region or duration; previous values are hidden.")
     if cross_weather:
         cur,hour=cross_weather
         st.markdown('#### Point weather at approximate regional center')
@@ -426,7 +437,7 @@ with t5:
         st.caption('These are weather model estimates/forecasts for approximate coordinates, not observations from a regional sensor or a state average.')
     else:
         # HAZARDSCOPE_CROSS_SOURCE_BUTTONS_V1 · Only Cross-source Research UI changes.
-        if st.button('🌤 Fetch Weather Data & Show Time Series', key='haz_cross_fetch_weather',
+        if st.button('🌤 Fetch point forecast', key='haz_cross_fetch_weather',
                      type='primary', width='stretch'):
             def _cross_source_weather():
                 current, hourly, metadata = cache_utc_weather(*weather_query)
