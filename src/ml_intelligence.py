@@ -20,8 +20,11 @@ import streamlit as st
 
 from shared.explorer_logic_v02 import (
     DEPTH_LABELS, annual_flag_summary, depth_band_summary,
-    prediction_signature, score_distribution_percent,
+    score_distribution_percent,
 )
+
+from shared.features import FEATURE_NAMES
+from shared.inference_contracts import LegacyModel, validate_prediction
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -135,9 +138,13 @@ def render_section():
     model_info = {}
     try:
         health, model_info = get_api_state(API)
-        ready = health.get("status") == "ready"
-    except (requests.RequestException, ValueError, KeyError) as exc:
-        st.error(f"Model API unavailable ({type(exc).__name__}). Start Uvicorn in Terminal 1; charts require the same loaded model.")
+        identity = LegacyModel.model_validate(model_info)
+        if (health.get("status") != "ready" or health.get("model_version") != identity.model_version
+                or identity.features != FEATURE_NAMES):
+            raise ValueError("Unexpected model identity")
+        ready = True
+    except (requests.RequestException, ValueError, TypeError, AttributeError):
+        st.error("Model API unavailable. Check FastAPI; historical charts require a matching loaded model.")
 
     if not ready:
         st.session_state.pop("v02_prediction", None)
@@ -161,30 +168,26 @@ def render_section():
                                     value=30.63, step=0.01, format="%.2f", key="v02_depth")
         region = "california_bbox"
         st.caption("Reference population: California *geographic bounding box* (not exact state borders); model trained on 2018–2022 catalog observations.")
-        model_identity = API + ":" + str(model_info.get("trained_utc", "no_api")) + ":" + str(model_info.get("model_version", "unknown"))
-        current = prediction_signature(mag, depth, region, model_identity)
+        payload = {"magnitude": float(mag), "depth_km": float(depth), "reference_region": region, "event_id": None}
+        current = (API, payload, identity.model_dump()) if ready else None
         previous = st.session_state.get("v02_prediction")
         if previous is not None and previous.get("signature") != current:
             st.session_state.pop("v02_prediction", None)
             st.info("Inputs or the loaded model changed. Previous results cleared; analyze again for these measurements.")
         if st.button("Analyze with FastAPI", type="primary", disabled=not ready):
-            payload = {"magnitude": float(mag), "depth_km": float(depth), "reference_region": region}
             begin = time.monotonic()
             try:
                 response = requests.post(f"{API}/predict", json=payload, timeout=(3, 15))
                 response.raise_for_status()
-                result = response.json()
-                if (float(result["magnitude"]) != float(mag) or float(result["depth_km"]) != float(depth)
-                        or result["reference_region"] != region or result["model_version"] != model_info["model_version"]):
-                    raise ValueError("API output did not match submitted measurements/model")
+                result = validate_prediction(response.json(), payload, identity)
                 st.session_state["v02_prediction"] = {
                     "signature": current, "result": result,
                     "latency_ms": (time.monotonic() - begin) * 1000,
                     "received_utc": datetime.now(timezone.utc).isoformat(),
                 }
-            except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+            except (requests.RequestException, ValueError, TypeError):
                 st.session_state.pop("v02_prediction", None)
-                st.error(f"Prediction was not displayed: {type(exc).__name__}. Check FastAPI in Terminal 1.")
+                st.error("Prediction was not displayed. Check the API response and try again.")
         saved = st.session_state.get("v02_prediction")
         if ready and saved is not None and saved["signature"] == current:
             st.divider()
@@ -217,8 +220,8 @@ def render_section():
                         or int(details["training_observations"]) != int(model_info["train_count"])
                         or int(details["holdout_observations"]) != int(model_info["validation_count"])):
                         raise ValueError("Diagnostics do not match the API's current model")
-                except (ValueError, TypeError, OSError, KeyError, pd.errors.ParserError, json.JSONDecodeError) as exc:
-                    st.error(f"Historical charts blocked by integrity check: {type(exc).__name__}: {exc}")
+                except (ValueError, TypeError, OSError, KeyError):
+                    st.error("Historical charts blocked by an integrity check. Verify that the local diagnostics match the loaded model and source catalog.")
                     st.code("python -m ml.build_diagnostics_v02", language="bash")
                 else:
                     training = diag[diag.split == "Training"]

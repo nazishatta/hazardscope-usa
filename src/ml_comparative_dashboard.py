@@ -3,6 +3,11 @@ from src import adaptive_nlg as nlg
 from pathlib import Path
 import hashlib
 import json
+from urllib.parse import urlsplit, urlunsplit
+
+from shared.inference_contracts import (
+    ComparativeModels, SurfaceRequest, validate_activation, validate_comparison, validate_surface,
+)
 import os
 import numpy as np
 import pandas as pd
@@ -35,6 +40,23 @@ def request(path, payload=None):
     r = requests.get(url, timeout=(3,8)) if payload is None else requests.post(url,json=payload,timeout=(3,30))
     r.raise_for_status()
     return r.json()
+
+def current_models():
+    return ComparativeModels.model_validate(request('/models'))
+
+
+def live_signature(key, payload, models):
+    signature = (api_url(), payload, models.model_dump())
+    saved = st.session_state.get(key)
+    if saved and saved[0] != signature:
+        st.session_state.pop(key, None)
+    return signature
+
+
+def surface_endpoint():
+    parts = urlsplit(api_url())
+    return urlunsplit((parts.scheme, parts.netloc.rsplit('@', 1)[-1], parts.path + '/predict/surface', '', ''))
+
 
 def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -104,13 +126,14 @@ def analyzer(d):
         c1,c2=st.columns(2); mag=c1.number_input('Magnitude',-2.,10.,5.35,0.01,key='cmp_mag'); depth=c2.number_input('Reported depth (km)',-20.,750.,30.63,0.01,key='cmp_depth')
         st.caption('Hypothetical measurements entered for model scoring.')
     payload={'magnitude':mag,'depth_km':depth,'reference_region':'california_bbox','event_id':None if event is None else str(event.id)}
-    try: models=request('/models'); require(models['status']=='ready','Models unavailable')
+    try: models=current_models()
     except Exception: st.session_state.pop('cmp_result',None); st.error('Comparative API unavailable. Start the unified API on port 8000 or check API_URL. Historical sections remain available.'); return
-    sig=json.dumps([api_url(),payload,models],sort_keys=True)
+    sig=live_signature('cmp_result', payload, models)
     if st.button('Compare trained models',type='primary',key='cmp_predict'):
         st.session_state.pop('cmp_result',None)
         try:
-            r=request('/predict/compare',payload); i=r['isolation_forest']; a=r['autoencoder']; require(i['magnitude']==mag and i['depth_km']==depth and i['model_version']==models['isolation_forest']['model_version'] and a['model_version']==models['autoencoder']['model_version'],'Unexpected response'); st.session_state['cmp_result']=(sig,r)
+            result = validate_comparison(request('/predict/compare', payload), payload, models)
+            st.session_state['cmp_result'] = (sig, result)
         except Exception: st.error('Comparison failed. Check API and input values.')
     saved=st.session_state.get('cmp_result')
     if not saved or saved[0]!=sig:
@@ -213,15 +236,36 @@ def reliability(h,report):
     seeds=pd.DataFrame(report['autoencoder_runs']); seeds['Flag rate (%)']=100*seeds.holdout_flag_rate; plot(px.bar(seeds,x='seed',y='Flag rate (%)',text='holdout_flagged',title='Holdout flag rates across five training seeds')); st.caption('Random initialization influences the selected observations. These rates are not confidence intervals or accuracy estimates.')
     st.markdown('#### Live model response surfaces'); st.caption('The grid evaluates hypothetical magnitude and depth pairs using empirical reference percentiles. Default bounds are magnitude 3–7 and depth 0–40 km.')
     resolution=st.slider('Grid resolution',10,50,30,key='cmp_res'); model=st.radio('Surface model',['Isolation Forest','Autoencoder'],horizontal=True,key='cmp_surface_model')
+    payload = SurfaceRequest(resolution=resolution).model_dump()
+    try:
+        models = current_models()
+    except Exception:
+        st.session_state.pop('cmp_grid', None)
+        st.info('Response surface unavailable. Check comparative API.')
+        download(h,'holdout_comparison')
+        return
+    signature = live_signature('cmp_grid', payload, models)
     if st.button('Generate response surface',key='cmp_surface'):
-        st.session_state.pop('cmp_grid',None)
-        try: st.session_state['cmp_grid']=(api_url(),resolution,request('/predict/surface',{'resolution':resolution}))
-        except Exception: st.error('Response surface unavailable. Check comparative API.')
-    saved=st.session_state.get('cmp_grid');
-    if saved and saved[:2]==(api_url(),resolution):
-        r=saved[2]
-        for warning in r.get('scope_warnings', []): st.warning(warning)
-        k='isolation_forest' if model=='Isolation Forest' else 'autoencoder'; z=np.asarray(r[k]['percentiles']).reshape(r['shape']); fig=go.Figure(go.Surface(x=r['magnitude'],y=r['depth_km'],z=z,cmin=0,cmax=100,colorscale='Viridis',colorbar=dict(title='Percentile'))); fig.update_layout(height=480,scene=dict(xaxis_title='Magnitude',yaxis_title='Depth (km)',zaxis_title='Reference percentile',zaxis=dict(range=[0,100]))); plot(fig); st.caption('Saved API response; regenerate for fresh inference. Surface interpolation is graphical only.'); st.download_button('Download grid (JSON)',json.dumps(r),file_name='response_surface.json',mime='application/json')
+        st.session_state.pop('cmp_grid', None)
+        try:
+            result = validate_surface(request('/predict/surface', payload), payload, models)
+            st.session_state['cmp_grid'] = (signature, {**result, 'api_endpoint': surface_endpoint()})
+        except Exception:
+            st.error('Response surface unavailable. Check comparative API.')
+    saved = st.session_state.get('cmp_grid')
+    if saved:
+        r = saved[1]
+        for warning in r['scope_warnings']: st.warning(warning)
+        k = 'isolation_forest' if model == 'Isolation Forest' else 'autoencoder'
+        z = np.asarray(r[k]['percentiles']).reshape(r['shape'])
+        fig = go.Figure(go.Surface(x=r['magnitude'], y=r['depth_km'], z=z, cmin=0, cmax=100,
+                                   colorscale='Viridis', colorbar=dict(title='Percentile')))
+        fig.update_layout(height=480, scene=dict(xaxis_title='Magnitude', yaxis_title='Depth (km)',
+                          zaxis_title='Reference percentile', zaxis=dict(range=[0,100])))
+        plot(fig)
+        st.caption(f"Saved API response generated at {r['generated_at_utc']}. Surface interpolation is graphical only.")
+        st.download_button('Download grid (JSON)', json.dumps(r), file_name='response_surface.json',
+                           mime='application/json')
     download(h,'holdout_comparison')
 
 def evidence(d,report,meta):
@@ -245,7 +289,7 @@ def render_section():
         legacy(); return
     paths=[SOURCE,AE/'evaluation_report.json',AE/'reconstruction_scores.csv',AE/'training_history.csv',IF/'diagnostics.csv',IF/'diagnostics.metadata.json']
     try: d,history,report,meta=load_data(tuple((p.stat().st_mtime_ns,p.stat().st_size) for p in paths))
-    except Exception as exc: st.error(f'Historical comparison blocked: {type(exc).__name__}: {exc}'); return
+    except Exception: st.error('Historical comparison blocked. Check the local catalog, model reports and diagnostics for this release.'); return
     h=d[d.split=='holdout']; st.caption('Historical snapshot checks passed. Live inference is separate from precomputed diagnostics.')
     if section=='Overview': overview(d,h)
     elif section=='Event analyzer': analyzer(d)
@@ -265,14 +309,15 @@ def activation_lab(d):
         eid=None; c1,c2=st.columns(2); mag=c1.number_input('Magnitude',-2.,10.,5.35,key='act_mag'); depth=c2.number_input('Depth (km)',-20.,750.,30.63,key='act_depth')
     payload=dict(magnitude=mag,depth_km=depth,reference_region='california_bbox',event_id=eid)
     try:
-        models=request('/models'); require(models['status']=='ready','Unavailable')
+        models=current_models()
     except Exception:
         st.session_state.pop('act_result',None); st.info('Activation API unavailable. Historical charts remain usable.'); return
-    sig=json.dumps([api_url(),payload,models],sort_keys=True)
+    sig=live_signature('act_result', payload, models)
     if st.button('Trace trained network',key='act_run'):
         st.session_state.pop('act_result',None)
         try:
-            r=request('/predict/activations',payload); require(r['input']==payload and r['model_version']==models['autoencoder']['model_version'],'Response mismatch'); st.session_state['act_result']=(sig,r)
+            result = validate_activation(request('/predict/activations', payload), payload, models)
+            st.session_state['act_result'] = (sig, result)
         except Exception: st.error('Activation request failed. Check comparative server.')
     saved=st.session_state.get('act_result')
     if not saved or saved[0]!=sig: return
