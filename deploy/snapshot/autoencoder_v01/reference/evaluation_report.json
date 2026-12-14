@@ -1,0 +1,83 @@
+{
+  "model_version": "seismic-autoencoder-v0.1",
+  "created_utc": "2026-12-09T07:41:15.279330+00:00",
+  "fit_count": 2983,
+  "internal_validation_count": 283,
+  "holdout_count": 753,
+  "development_count": 3266,
+  "primary_seed": 42,
+  "max_epochs": 100,
+  "early_stopping_patience": 15,
+  "learning_rate": 0.003,
+  "batch_size": 128,
+  "threshold_policy": "95th percentile of all 2018\u20132022 development scores, including internal validation; no holdout calibration",
+  "pca": {
+    "threshold": 1.9794515371322632,
+    "development_flagged": 164,
+    "holdout_flagged": 58,
+    "holdout_flag_rate": 0.07702523240371846,
+    "holdout_median_score": 0.32979661226272583
+  },
+  "autoencoder_runs": [
+    {
+      "threshold": 2.0773540139198303,
+      "development_flagged": 164,
+      "holdout_flagged": 64,
+      "holdout_flag_rate": 0.0849933598937583,
+      "holdout_median_score": 0.18691836297512054,
+      "seed": 42,
+      "best_epoch": 19,
+      "validation_loss": 0.6369644403457642
+    },
+    {
+      "threshold": 1.3319835662841797,
+      "development_flagged": 164,
+      "holdout_flagged": 75,
+      "holdout_flag_rate": 0.099601593625498,
+      "holdout_median_score": 0.15401160717010498,
+      "seed": 43,
+      "best_epoch": 99,
+      "validation_loss": 0.4718291461467743
+    },
+    {
+      "threshold": 1.0583019256591797,
+      "development_flagged": 164,
+      "holdout_flagged": 47,
+      "holdout_flag_rate": 0.06241699867197875,
+      "holdout_median_score": 0.1184336245059967,
+      "seed": 44,
+      "best_epoch": 92,
+      "validation_loss": 0.32855963706970215
+    },
+    {
+      "threshold": 1.0504077970981598,
+      "development_flagged": 164,
+      "holdout_flagged": 44,
+      "holdout_flag_rate": 0.05843293492695883,
+      "holdout_median_score": 0.12209363281726837,
+      "seed": 45,
+      "best_epoch": 100,
+      "validation_loss": 0.30642256140708923
+    },
+    {
+      "threshold": 0.9079197198152542,
+      "development_flagged": 164,
+      "holdout_flagged": 48,
+      "holdout_flag_rate": 0.06374501992031872,
+      "holdout_median_score": 0.08954961597919464,
+      "seed": 46,
+      "best_epoch": 100,
+      "validation_loss": 0.27594175934791565
+    }
+  ],
+  "pca_ae_holdout_agreement": 0.8592297476759628,
+  "versions": {
+    "python": "3.11.16",
+    "torch": "2.2.2",
+    "numpy": "1.26.4",
+    "pandas": "2.2.3",
+    "sklearn": "1.5.2"
+  },
+  "limitations": "Descriptive novelty, not forecast skill or accuracy. No verified anomaly labels. Negative depths clipped to zero. PCA and AE fit on 2018\u20132021; existing Isolation Forest fit on all 2018\u20132022, so its comparison is not a strictly identical fitting protocol.",
+  "dataset_sha256": "d71210cfa4efda3f9e91cab7d75a1e3091113fb245d7b9c738d9eeb391e31797"
+}

@@ -1,0 +1,50 @@
+{
+  "autoencoder_v01/reference/evaluation_report.json": [
+    2767,
+    "782ea7e22a28d6d3eae903099b9fb72f6b8180c1c98d625b89ca636c43704361"
+  ],
+  "autoencoder_v01/reference/portable_model.json": [
+    83780,
+    "ebae2c9917edf12bcdb26ed958185e3433f18d7347eb98ebc370c694d8646562"
+  ],
+  "autoencoder_v01/reference/reconstruction_scores.csv": [
+    950706,
+    "563029741ab848f0b76b787650e62679a36490935a5295ac9279b52a6fd14ead"
+  ],
+  "autoencoder_v01/reference/training_history.csv": [
+    19347,
+    "7e0c5ab2a2ce981c455d82bbef1e7ce0238ea69c1dbf22baaf1c4b8e7689eab5"
+  ],
+  "diagnostics_v02.csv": [
+    706714,
+    "550795bbec53fc8ca42bbb5dac0cdc1b6aa89859fcbdd57d46c0f52b8ecf26b8"
+  ],
+  "diagnostics_v02.metadata.json": [
+    1804,
+    "f6c5903f9628210862c7d1013de2960f925302d99762c768ab9cf2b2cf80fd82"
+  ],
+  "isolation_forest.joblib": [
+    2490572,
+    "f6013d0ac693fd07641a7f7827e6ed95b98690188ec589265ebcf27bdcc8c468"
+  ],
+  "reference_v04_versioned/diagnostics.csv": [
+    706310,
+    "ee2f4e3a72ae00a8b3c706ee73e2a6b34ca208c055678ad22662b96d3fca418d"
+  ],
+  "reference_v04_versioned/diagnostics.metadata.json": [
+    1764,
+    "6a64c18877c6daa7ca155525c5b712f5872127fd2d4369a87f1434f4574e9848"
+  ],
+  "reference_v04_versioned/isolation_forest.joblib": [
+    2543180,
+    "5211965402f5a74fe383283dccb4446b31692619e2f1f2edd97dee20df48cc59"
+  ],
+  "reference_v04_versioned/validation_report.json": [
+    3805,
+    "ecc6e9f6493a1b7a9a99a9a57d528699962b7dcb2b7e163147c8af4fa06dd6c7"
+  ],
+  "validation_report.json": [
+    3179,
+    "aea3cd210d1f089ecb07e46bd98a4c8d698d94f2c7b7e31616aeb8948468f7c1"
+  ]
+}

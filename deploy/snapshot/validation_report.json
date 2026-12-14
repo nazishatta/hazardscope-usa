@@ -1,0 +1,67 @@
+{
+  "analysis": "Temporal holdout and score distribution checks only; no verified anomaly labels",
+  "training": {
+    "count": 3268,
+    "median_score": 0.44022746213150143,
+    "score_p95": 0.6092261220753782,
+    "fraction_flagged": 0.05018359853121175
+  },
+  "later_holdout": {
+    "count": 753,
+    "median_score": 0.4584995228387019,
+    "score_p95": 0.6494578771875352,
+    "fraction_flagged": 0.10889774236387782
+  },
+  "data_provenance": {
+    "source": "USGS FDSN Earthquake Catalog API",
+    "source_documentation": "https://earthquake.usgs.gov/fdsnws/event/1/",
+    "reference_region": "california_bbox",
+    "region_kind": "geographic bounding box, not state boundaries",
+    "query": {
+      "starttime": "2018-01-01",
+      "endtime": "2025-01-01",
+      "minmagnitude": 3.0,
+      "minlatitude": 32.0,
+      "maxlatitude": 42.2,
+      "minlongitude": -125.0,
+      "maxlongitude": -114.0
+    },
+    "reported_count": 4021,
+    "raw_rows_read": 4021,
+    "valid_unique_rows": 4021,
+    "retrieved_utc": "2026-11-12T05:49:17.430410+00:00",
+    "request_urls": [
+      "https://earthquake.usgs.gov/fdsnws/event/1/query?starttime=2018-01-01&endtime=2025-01-01&minmagnitude=3.0&minlatitude=32.0&maxlatitude=42.2&minlongitude=-125.0&maxlongitude=-114.0&format=geojson&orderby=time-asc&limit=4021&offset=1"
+    ],
+    "coverage_start_utc": "2018-01-01T01:35:34.240000+00:00",
+    "coverage_end_utc": "2024-12-30T20:40:23.686000+00:00",
+    "caution": "Event magnitude completeness varies by location, time, and reporting threshold. Does not represent hazard probability.",
+    "csv_sha256": "5778f1e42163c0ba6941dc7629f244ac50552d65e4ef84fa658687ffec7adadc"
+  },
+  "model_metadata": {
+    "model_type": "IsolationForest",
+    "model_version": "seismic-novelty-v0.1",
+    "reference_region": "california_bbox",
+    "reference_region_kind": "geographic bounding box; not exact state borders",
+    "features": [
+      "magnitude",
+      "log1p_clipped_depth_km"
+    ],
+    "training_data_sha256": "5778f1e42163c0ba6941dc7629f244ac50552d65e4ef84fa658687ffec7adadc",
+    "train_count": 3268,
+    "validation_count": 753,
+    "train_before_utc": "2023-01-01 00:00:00+00:00",
+    "validation_before_utc": "2025-01-01 00:00:00+00:00",
+    "train_observed_start_utc": "2018-01-01 01:35:34.240000+00:00",
+    "train_observed_end_utc": "2022-12-31 12:12:26.650000+00:00",
+    "trained_utc": "2026-11-12T05:57:25.569339+00:00",
+    "threshold_method": "95th percentile of reference training scores",
+    "threshold": 0.6092261220753782,
+    "score_direction": "higher_is_more_unusual",
+    "training_data_source": "USGS FDSN Earthquake Catalog API",
+    "source_documentation": "https://earthquake.usgs.gov/fdsnws/event/1/",
+    "measurement_caution": "A model score is not an earthquake forecast, hazard probability, event likelihood, or safety assessment.",
+    "evaluation_caution": "Unsupervised method: validation statistics describe score stability, not ground-truth accuracy."
+  },
+  "interpretation": "A 5% tail threshold on training is definitional, not an estimated real-world anomaly rate. Holdout flags depend on catalog coverage and cannot establish forecast skill."
+}
