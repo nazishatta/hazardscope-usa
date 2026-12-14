@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hazardscope-usa-api
+    runtime: python
+    plan: free
+    branch: deployment/community-render
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r server/requirements.txt && python -m pip check
+    startCommand: python deploy/snapshot.py && python -m uvicorn server.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --limit-concurrency 12 --no-access-log
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.15"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
